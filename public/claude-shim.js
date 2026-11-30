@@ -6,10 +6,10 @@
  *
  *   sample     -> Claude or Gemini (through server.js, or directly with your own key)
  *   dictation  -> the browser's Web Speech API (SpeechRecognition; Chrome or Edge)
- *   tts        -> the browser's speechSynthesis voices
+ *   tts        -> recordings and the natural voice (voice.js), or the browser's speechSynthesis voices
  *   db         -> files on this computer (through server.js), or localStorage without it
  *
- * Load it after providers.js and before the page's own script. It does nothing if `window.claude` already exists.
+ * Load it after providers.js and voice.js, and before the page's own script. It does nothing if `window.claude` already exists.
  */
 (function () {
   'use strict';
@@ -21,6 +21,7 @@
   const MODEL_STORE = { claude: 'pte-model', gemini: 'pte-gemini-model' };
   const PROVIDER_STORE = 'pte-provider';
   const SKIP_STORE = 'pte-key-skipped';
+  const VOICE_STORE = 'pte-voice-offered';
   const getItem = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   const setItem = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } };
   const delItem = (k) => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } };
@@ -36,6 +37,7 @@
     try {
       const r = await fetch('api/health', { cache: 'no-store' });
       const j = await r.json();
+      if (r.ok && j.ok) { setVoice(j.voice); if (j.voice && j.voice.state === 'downloading') followVoice(); }
       return r.ok && j.ok ? j : {};
     } catch (e) {
       return {};
@@ -279,27 +281,59 @@
     };
   }
 
-  /* ---------------- Text to speech (tts) ---------------- */
+  /* ---------------- Text to speech (tts) ----------------
+   * Recordings and the natural voice come from voice.js. The browser's own voices are the fallback. */
+  let voiceInfo = null; // what the server says about the natural voice
+  const voiceWatch = new Set();
+  // It needs about a gigabyte while it runs, so leave it off on computers with very little memory.
+  const voiceReady = () => !!(voiceInfo && voiceInfo.state === 'ready') && !(navigator.deviceMemory && navigator.deviceMemory < 4);
+  const setVoice = (v) => { voiceInfo = v || null; voiceWatch.forEach((f) => { try { f(voiceInfo); } catch (e) { /* ignore */ } }); };
+  const natural = window.PQVoice && window.AudioContext ? window.PQVoice.create({ ready: voiceReady }) : null;
+
+  async function followVoice() {
+    for (;;) {
+      await new Promise((f) => setTimeout(f, 700));
+      try {
+        const r = await fetch('api/voice', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+        if (!r.ok) return;
+        setVoice(await r.json());
+      } catch (e) {
+        setVoice({ ...voiceInfo, state: 'error', error: 'PTE Quest is not running.' });
+      }
+      if (!voiceInfo || voiceInfo.state !== 'downloading') return;
+    }
+  }
+  const voice = {
+    status: async () => { await getHealth(); return voiceInfo; },
+    onChange: (f) => { voiceWatch.add(f); return () => voiceWatch.delete(f); },
+    async install() {
+      const r = await fetch('api/voice/install', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+      if (!r.ok) { setVoice({ ...voiceInfo, state: 'error', error: await r.text() }); return; }
+      setVoice(await r.json());
+      if (natural) natural.retry();
+      followVoice();
+    }
+  };
+
   function makeTTS() {
-    if (!('speechSynthesis' in window)) return null;
-    const ss = window.speechSynthesis;
-    let voices = [];
-    const load = () => { voices = ss.getVoices().filter((v) => /^en[-_]/i.test(v.lang)); };
-    load();
-    ss.onvoiceschanged = load;
-    const pick = (name) => {
-      const pref = voices.filter((v) => /en[-_](AU|GB|US)/i.test(v.lang));
-      const pool = pref.length ? pref : voices;
-      const i = { buttery: 0, airy: 1, glassy: 2, rounded: 3 }[name] || 0;
-      return pool.length ? pool[i % pool.length] : null;
-    };
-    let stateCb = null, stopped = false;
-    // Chrome cuts off very long utterances, so speak one sentence at a time.
-    const sentences = (t) => String(t).match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [String(t)];
+    const ss = window.speechSynthesis || null;
+    if (!ss && !natural) return null;
+    let voices = [], stateCb = null, stopped = false;
+    if (ss) {
+      const load = () => { voices = ss.getVoices().filter((v) => /^en[-_]/i.test(v.lang)); };
+      load();
+      ss.onvoiceschanged = load;
+    }
+    // The most natural of the voices this browser has; the oldest robotic ones last.
+    const score = (v) => (/natural|neural/i.test(v.name) ? 100 : /google/i.test(v.name) ? 60 : /siri|premium|enhanced/i.test(v.name) ? 55 : /david|mark|zira/i.test(v.name) ? 10 : 30) + (/en[-_](AU|GB|US)/i.test(v.lang) ? 5 : 0);
+    function pick(names, who, h) {
+      const best = voices.reduce((m, v) => Math.max(m, score(v)), 0), pool = voices.filter((v) => score(v) === best);
+      const more = pool.length >= names.length ? pool : [...pool, ...voices.filter((v) => !pool.includes(v)).sort((a, b) => score(b) - score(a))];
+      return more.length ? more[(names.indexOf(who) + (pool.length >= names.length ? h : 0)) % more.length] : null;
+    }
     const keep = new Set(); // Chrome can drop events for utterances that get garbage-collected
-    const say = (text, voice, rate) => new Promise((resolve, reject) => {
+    const say = (text, v, rate) => new Promise((resolve, reject) => {
       const u = new SpeechSynthesisUtterance(text);
-      const v = pick(voice);
       if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = 'en-AU'; }
       u.rate = rate || 1;
       keep.add(u);
@@ -311,26 +345,43 @@
       u.onerror = (e) => finish({ code: e.error === 'interrupted' || e.error === 'canceled' ? 'viewer_stopped' : 'unavailable' });
       ss.speak(u);
     });
+    async function browserSpeak(input, opts) {
+      if (!ss) throw { code: 'unavailable' };
+      const lines = (Array.isArray(input) ? input : [{ text: input, voice: opts.voice }]).map((l) => ({ ...l, voice: l.voice || '' }));
+      const names = [...new Set(lines.map((l) => l.voice))], h = window.PQVoice ? window.PQVoice.hash(lines.map((l) => l.text).join('|')) : 0;
+      const pieces = window.PQVoice ? (t) => window.PQVoice.pieces(t, 200) : (t) => [t]; // Chrome cuts off very long utterances
+      if (opts.onStart) opts.onStart('browser');
+      for (const l of lines) {
+        const v = pick(names, l.voice, h);
+        for (const s of pieces(l.text)) {
+          if (stopped) throw { code: 'viewer_stopped' };
+          await say(s, v, l.rate || opts.rate);
+        }
+      }
+    }
     return {
       async speak(input, opts = {}) {
-        ss.cancel();
+        if (ss && (ss.speaking || ss.pending)) ss.cancel();
         stopped = false;
-        const lines = Array.isArray(input) ? input : [{ text: input, voice: opts.voice }];
         if (stateCb) stateCb({ state: 'speaking' });
         try {
-          for (const l of lines) {
-            for (const s of sentences(l.text)) {
-              if (stopped) throw { code: 'viewer_stopped' };
-              if (s.trim()) await say(s.trim(), l.voice || opts.voice, l.rate || opts.rate);
+          if (natural) {
+            try { await natural.speak(input, { onStart: opts.onStart }); return; } catch (e) {
+              if (!e || e.code !== 'no_voice') throw e;
+              if (e.rest) input = e.rest;
             }
+            if (stopped) throw { code: 'viewer_stopped' };
           }
+          await browserSpeak(input, opts);
         } finally {
           if (stateCb) stateCb({ state: 'idle', reason: stopped ? 'viewer_stopped' : 'completed' });
         }
       },
-      stop() { stopped = true; ss.cancel(); },
-      pause() { ss.pause(); },
-      resume() { ss.resume(); },
+      stop() { stopped = true; if (natural) natural.stop(); if (ss && (ss.speaking || ss.pending)) ss.cancel(); },
+      prepare(list) { if (natural) natural.prepare(list).catch(() => {}); },
+      warm() { if (natural) natural.warm(); },
+      pause() { if (ss) ss.pause(); },
+      resume() { if (ss) ss.resume(); },
       setRate() { /* rate is set per call */ },
       onState(f) { stateCb = f; }
     };
@@ -462,6 +513,31 @@
       showNote('You can add a key any time with the AI key button in the Practice library.');
     }
   }
+  // Offer the natural voice once. Later it can be downloaded from the headset check in the Practice library.
+  async function offerVoice() {
+    const v = await voice.status();
+    if (!v || v.state !== 'none' || getItem(VOICE_STORE)) return;
+    const wrap = document.createElement('div');
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.setAttribute('aria-labelledby', 'pq-voice-title');
+    wrap.style.cssText = 'position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:9999;padding:16px;font:16px/1.5 system-ui,sans-serif';
+    wrap.innerHTML =
+      '<div style="background:#fff;color:#1e1b3a;max-width:460px;width:100%;padding:22px;border-radius:14px;border:3px solid #1e1b3a">' +
+      '<h2 id="pq-voice-title" style="margin:0 0 8px;font-size:20px">Natural voices</h2>' +
+      '<p style="margin:0 0 14px;color:#4f4b6e">AI-written questions can be read by natural British and American voices instead of your computer\'s robotic ones. ' +
+      'It is one free download of about ' + Math.round(v.total / 1e6) + ' MB, kept and run on this computer. Ready-made tests already have natural recordings.</p>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">' +
+      '<button type="button" data-pq-later style="padding:8px 16px;border-radius:8px;border:2px solid #1e1b3a;background:#fff;color:#1e1b3a;cursor:pointer">Not now</button>' +
+      '<button type="button" data-pq-get style="padding:8px 16px;border-radius:8px;border:2px solid #1e1b3a;background:#2bb655;color:#fff;cursor:pointer">Download</button></div></div>';
+    document.body.appendChild(wrap);
+    wrap.querySelector('[data-pq-get]').focus();
+    const close = (msg) => { setItem(VOICE_STORE, '1'); wrap.remove(); showNote(msg); };
+    const later = () => close('You can download it any time from the headset check in the Practice library.');
+    wrap.querySelector('[data-pq-later]').onclick = later;
+    wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') later(); });
+    wrap.querySelector('[data-pq-get]').onclick = () => { voice.install(); close('Downloading the natural voice. You can start practising meanwhile.'); };
+  }
   function showNote(msg) {
     const n = document.createElement('div');
     n.setAttribute('role', 'status');
@@ -478,7 +554,8 @@
     savedIn: async () => (await getHealth()).dir || '',
     autoMic: !!caps.dictation,
     standalone: true,
+    voice,
     keySettings
   };
-  welcome();
+  welcome().catch(() => {}).then(offerVoice).catch(() => {});
 })();

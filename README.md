@@ -8,11 +8,19 @@ Everything runs on your own computer, and all your results are saved there. The 
 
 ## What you need
 
-- [Node.js](https://nodejs.org) 18 or newer
+- [Node.js](https://nodejs.org) 18 or newer (not needed with the Windows program, `PTE-Quest.exe`)
 - One API key. Either works, and you don't need both:
   - Claude: [console.anthropic.com](https://console.anthropic.com/settings/keys)
   - Gemini: [aistudio.google.com](https://aistudio.google.com/apikey)
 - Chrome or Microsoft Edge on a computer. Speaking questions use the browser's speech recognition, which these two browsers support. A headset with a microphone works best.
+
+## Windows program (nothing to install)
+
+Download **PTE-Quest.exe** from [Releases](https://github.com/tennex741/pte-quest/releases/latest) and double-click it. It starts everything and opens PTE Quest in your browser. Keep its window open while you practise; closing it stops the app. Starting it twice just opens the one already running.
+
+- It is one file with Node.js and the app inside, so it can be copied anywhere. To use settings, put a `.env` file next to it.
+- It isn't signed, so Windows may say "Windows protected your PC" the first time. Choose **More info**, then **Run anyway**, only if you got the file from someone you trust or built it yourself.
+- To build it from this folder on Windows, run `npm run build:exe` (Node.js 24). It downloads two build tools into `build/`, and leaves `PTE-Quest.exe` in this folder.
 
 ## Quick start
 
@@ -57,11 +65,17 @@ The app uses whichever key is there. If you fill in both, it uses Claude unless 
 - Test screens switch to a plain, exam-style layout so the real test feels familiar. The microphone opens at the beep and closes after 3 seconds of silence, recordings play once, and there is no going back.
 - A difficulty switch for AI-written questions: real exam level (default) or slightly harder.
 
+**Voices**
+- Ready-made tests use natural recordings that come with the app, with British and American women and men. Group discussions have a different person for each speaker.
+- AI-written questions are read by the same natural voices, running on your own computer. The app offers the voice once: a free download of about 350 MB, kept in your `.pte-quest` folder, with no limits and nothing sent to the internet. You can also get it from the headset check in the Practice library.
+- Recordings are prepared while you answer earlier questions, so they start on time. On a slow computer a long lecture may need a moment ("Preparing the recording"). It uses about 1 GB of memory while it runs and gives it back when idle.
+- Without the download, the app uses the most natural voice your browser has.
+
 **Scoring**
 - Each question earns trait points (Content, Form, Grammar, Vocabulary, Oral fluency, Pronunciation and so on), with the maximum points, word limits and band levels in Pearson's [PTE Academic Test Taker Score Guide](https://www.pearsonpte.com/content/dam/ELL/pte/pearsonpte/pdfs/pte-academic-pdfs/PTE-Academic-Test-Taker-Score-Guide.pdf) (2026 edition). A zero for Content or Form zeroes the whole answer, as in the real test.
 - Each question type counts towards the skills that guide lists. For example, Read Aloud counts for Speaking only, and Fill in the Blanks (Dropdown) for Reading only. Results saved by earlier versions are worked out again the same way.
 - Read Aloud, Repeat Sentence, Answer Short Question, Write From Dictation, the listening and reading tasks are marked in the browser.
-- Describe Image, Re-tell Lecture, Summarize Group Discussion, Respond to a Situation, Summarize Written Text, Write Essay and Summarize Spoken Text are marked by Claude or Gemini against those bands, summarised in our own words.
+- Describe Image, Re-tell Lecture, Summarize Group Discussion, Respond to a Situation, Summarize Written Text, Write Essay and Summarize Spoken Text are marked by Claude or Gemini against those bands, summarised in our own words (see [NOTICE](NOTICE.md)).
 - **Second check:** after every test, sectional test or drill, the results go back to the AI. It looks again at every mark it gave, and at the answer keys of multiple-choice and short-answer questions you got wrong, and corrects mistakes in either direction. The old mark and the reason are kept with the answer. This mirrors Pearson, which double-marks Content on the same seven question types.
 - **Learning:** when the second check finds a wrong mark, it writes a short note on how to apply that band, and the marker gets the note next time. Notes never outrank Pearson's bands, and notes that would simply make marking kinder or harsher are refused. See or clear them in Score insights. The AI model itself isn't retrained.
 - Answers the AI couldn't mark are saved, left out of your scores rather than counted as zero, and can be marked later with **Mark now** in My plan.
@@ -69,6 +83,7 @@ The app uses whichever key is there. If you fill in both, it uses Claude unless 
 
 **Progress**
 - My plan: your target (Superior, Proficient or Competent English, or set your own exam date), a goal chart against your first full mock, daily practice goals and quests.
+- Score board: your scores come from sectional tests and full mocks only. Single-type drills are practice: they count for XP, quests and your per-question averages, but never move the score board or the climb chart.
 - Score insights: which question types carry the most marks in each skill, and where to focus first.
 - Closed the page in the middle of a test? My plan shows it under **Unfinished test**, with your answers and the clock as you left them.
 
@@ -105,6 +120,7 @@ Set these in `.env`:
 | `PORT` | `3000` | Port the app runs on |
 | `HOST` | `127.0.0.1` | Address the server listens on. Keep the default unless you know you need another |
 | `DATA_DIR` | `.pte-quest` in your home folder | Where results are saved |
+| `NATURAL_VOICE` | `yes` | Set to `no` to never offer or use the downloaded voice |
 | `OPEN_BROWSER` | `yes` | Set to `no` to stop the app opening your browser when it starts |
 | `RATE_LIMIT_PER_MIN` | `60` | Maximum AI requests per minute, to protect your bill |
 | `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Change only if you route Claude calls through a proxy |
@@ -130,7 +146,7 @@ Scores from Claude and Gemini can differ a little. Stay with one to compare your
 
 - Scores are estimates to guide practice. They are not official PTE scores. Pearson doesn't publish how trait points become a score from 10 to 90, the overall score here is the average of the skills (Pearson says its own is not an average), and Pearson's own pronunciation and fluency engine can't be reproduced exactly: the app estimates those traits from the speech transcript.
 - Speech recognition in Chrome and Edge sends your audio to the browser maker's speech service to turn it into text.
-- Voices come from your computer's text-to-speech voices, so they will sound different from the real test. If no voice is available, the page offers the transcript instead.
+- The natural voices are computer-made (Kokoro, Apache-2.0 licence; its pronunciation uses eSpeak NG). They are British and American: there is no Australian one, and the real test uses recordings of real people.
 - Other websites open in your browser cannot use the app's server, your key in `.env` or your saved results.
 - Speech recognition only works on `localhost` or over HTTPS. If you run the server for other devices on your network (`HOST=0.0.0.0`), anyone on that network can use your API key, and their browsers will need HTTPS for the microphone.
 
@@ -141,13 +157,17 @@ server.js              Static file server, /api/ai proxy and saved results (no d
 public/index.html      The app
 public/bank.js         Ready-made questions for the ready-made mocks and drills
 public/providers.js    How to call Claude and Gemini (used by the server and the page)
+public/voice.js        Plays recordings and the natural voice (voice-worker.js runs it)
+public/audio/          Recordings of the ready-made questions
 public/claude-shim.js  Connects the app to the AI, speech recognition, text-to-speech and storage
+NOTICE.md              Trademarks, other people's work and licences
 .env.example           Settings template
+scripts/build-exe.js   Builds PTE-Quest.exe
 ```
 
 ## Disclaimer
 
-PTE Quest is an independent study tool. It is not affiliated with or endorsed by Pearson. PTE and PTE Academic are trademarks of Pearson. All practice questions are original.
+PTE Quest is an independent study tool. It is not affiliated with or endorsed by Pearson. PTE and PTE Academic are trademarks of Pearson. The questions and recordings were made for this project. See [NOTICE](NOTICE.md) for other people's work and licences.
 
 ## License
 

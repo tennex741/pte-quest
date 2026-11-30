@@ -284,6 +284,7 @@ body.exam :focus-visible{outline:2px solid #1f6fb5;outline-offset:2px}
 <main><div class="card" id="app"></div></main>
 <div class="nav"><span class="note" id="note"></span><button id="next">Next</button></div>
 <script src="providers.js"></script>
+<script src="voice.js"></script>
 <script src="claude-shim.js"></script>
 <script src="bank.js"></script>
 <script>
@@ -359,30 +360,30 @@ MOCK.forEach(i=>{if(i.audioFromText)i.audio=i.text});
 let ITEMS=MOCK,RUN={title:'Full mock test',main:null};
 const SPK=['pi','ra','rs','di','rl','asq','sgd','rts'];
 const ABOX=`<div class="rec"><div class="lbl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>Audio</div><div class="st" id="st">Status: Waiting</div><div class="bar"><i id="pb"></i></div></div>`;
-const PI_TEXT='Please introduce yourself. For example, you could talk about your interests, your plans for future study, why you want to study abroad, why you need to learn English, or why you chose this test.';
+const PI_TEXT='Tell us a little about yourself. You might mention what you enjoy, what you study or do for work, your plans, or why you are learning English.';
 const NAMES={pi:'Personal Introduction',ra:'Read Aloud',rs:'Repeat Sentence',di:'Describe Image',rl:'Retell Lecture',asq:'Answer Short Question',sgd:'Summarize Group Discussion',rts:'Respond to a Situation',swt:'Summarize Written Text',essay:'Write Essay',rwfib:'Reading & Writing: Fill in the Blanks',mcm:'Multiple Choice, Multiple Answers',ro:'Re-order Paragraphs',rfib:'Reading: Fill in the Blanks',mcs:'Multiple Choice, Single Answer',sst:'Summarize Spoken Text',lmcm:'Multiple Choice, Multiple Answers',lfib:'Fill in the Blanks',hcs:'Highlight Correct Summary',lmcs:'Multiple Choice, Single Answer',smw:'Select Missing Word',hiw:'Highlight Incorrect Words',wfd:'Write From Dictation'};
-const INS={pi:'Read the prompt below. In 25 seconds, you must reply in your own words, as naturally and clearly as possible. You have 30 seconds to record your response. This question is not scored.',ra:'Look at the text below. You have 35 seconds to prepare, then read it aloud as naturally and clearly as possible. You have 40 seconds.',
-rs:'You will hear a sentence. Please repeat the sentence exactly as you hear it. You will hear the sentence only once.',
-di:'Look at the graph below. You have 25 seconds to prepare, then describe in detail what the graph shows. You have 40 seconds.',
-rl:'You will hear a lecture. After it finishes, you have 10 seconds to prepare, then retell the lecture in your own words. You have 40 seconds.',
-asq:'You will hear a question. Give a simple and short answer. Often just one or a few words is enough.',
-sgd:'You will hear a group discussion. After it finishes, you have 10 seconds to prepare, then summarise the main points and each speaker\'s view. You have 2 minutes.',
-rts:'Listen to and read a description of a situation. You will have 10 seconds to think about your answer. Then you will hear a beep. You will have 40 seconds to answer the question. Please answer as completely as you can.',
-swt:'Read the passage below and summarise it in ONE sentence. Write between 5 and 75 words. You have 10 minutes.',
-essay:'You have 20 minutes to plan, write and revise an essay on the topic below. Your response will be judged on how well you develop a position, organise your ideas, present supporting details, and control the elements of standard written English. Write 200–300 words.',
-rwfib:'Below is a text with blanks. Select the most appropriate answer for each blank.',
-mcm:'Read the text and answer the question by selecting all the correct responses. More than one response is correct. Wrong selections lose marks.',
-ro:'The text boxes below are in a random order. Restore the original order using the arrows.',
-rfib:'Below is a text with blanks. Choose the correct word for each blank from the word list. Each word may be used once; some are not needed.',
-mcs:'Read the text and answer the question by selecting the single best response.',
-sst:'You will hear a short lecture. Write a summary for a fellow student who was not present. Write 50–70 words. You have 10 minutes.',
-lmcm:'Listen to the recording and answer the question by selecting all the correct responses. Wrong selections lose marks.',
-lfib:'You will hear a recording. Type the missing words in each blank.',
-hcs:'You will hear a recording. Select the paragraph that best summarises it.',
-lmcs:'Listen to the recording and select the single best response.',
-smw:'You will hear a recording. At the end, the last word or group of words has been replaced by silence. Select the correct option.',
-hiw:'You will hear a recording. Below is a transcription. Some words differ from what the speaker said. As you listen, click the words that are different.',
-wfd:'You will hear a sentence. Type the sentence exactly as you hear it. You will hear it only once.'};
+const INS={pi:'Introduce yourself, using the ideas below if you like. You get 25 seconds to think and 30 seconds to speak. This one does not count towards your score.',ra:'Prepare for 35 seconds, then read the passage out loud, clearly and at a comfortable pace. The recording lasts up to 40 seconds.',
+rs:'A sentence will play one time. Say it back word for word.',
+di:'Study the image for 25 seconds, then explain what it shows with as much detail as you can. You can speak for 40 seconds.',
+rl:'Listen to the talk. You then get 10 seconds to prepare and 40 seconds to explain it in your own words.',
+asq:'Listen to the question, then answer it in a word or a short phrase.',
+sgd:'Three people discuss a topic. When they finish, you get 10 seconds to prepare and 2 minutes to sum up the main ideas and what each person thinks.',
+rts:'A situation is shown and read out. After 10 seconds to think there is a beep, then you get 40 seconds to reply to the person in it. Give a full reply.',
+swt:'Put the main ideas of this text into ONE sentence of 5 to 75 words. You have 10 minutes.',
+essay:'Write 200–300 words on this topic. Take a clear position, organise it well, back it up with details and check your English. You have 20 minutes.',
+rwfib:'Some words are missing from this text. Pick the best word for each gap.',
+mcm:'Read the text, then tick every correct option. There is more than one, and wrong ticks lose marks.',
+ro:'These sentences are mixed up. Use the arrows to put them back in order.',
+rfib:'Fill each gap with a word from the list. A word is used once at most, and a few are left over.',
+mcs:'Read the text, then pick the one best option.',
+sst:'Listen to a short talk, then summarise it in 50–70 words for someone who missed it. You have 10 minutes.',
+lmcm:'Listen, then tick every correct option. Wrong ticks lose marks.',
+lfib:'Listen, and type each missing word.',
+hcs:'Listen, then pick the summary that matches the recording best.',
+lmcs:'Listen, then pick the one best option.',
+smw:'The end of the recording is missing. Pick the words that finish it.',
+hiw:'A few words below are not what the speaker says. Click them as you listen.',
+wfd:'A sentence will play one time. Type exactly what you hear.'};
 const nice=m=>{const p=10**Math.floor(Math.log10(m||1));for(const k of [1,2,2.5,5,10])if(k*p>=m)return k*p;return 10*p};
 const PIEC=['var(--c-S)','var(--c-W)','var(--c-R)','var(--c-L)','light-dark(#8a5cd6,#9d75e0)','light-dark(#d4507e,#e06a92)','light-dark(#6b7684,#8b95a1)','light-dark(#2f9e44,#4cb963)'];
 const DI_SVG=c=>{if(c.kind==='pie'){let a0=-Math.PI/2;const tot=c.values.reduce((s,v)=>s+Math.max(0,v),0)||1;const P=(r,a)=>[180+r*Math.cos(a),178+r*Math.sin(a)];
@@ -411,13 +412,14 @@ const setSt=(t,on)=>{const e=$('#st');if(e){e.textContent=t;e.className='st'+(on
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function wait(sec,label,tk,until){for(let t=sec;t>0;t-=.25){if(tk!==token||(until&&until()))return false;if(label)setSt(label+' '+Math.ceil(t)+' seconds');const b=$('#pb');if(b)b.style.width=((sec-t)/sec*100)+'%';await sleep(250)}return tk===token}
-async function play(a){if(!T)return false;try{await T.speak(Array.isArray(a)?a:a,{language:'en'});return true}catch(e){return false}}
+async function play(a){if(!T)return false;const w=T.prepare?setTimeout(()=>setSt('Status: Preparing the recording'),500):0;try{await T.speak(a,{language:'en',onStart:()=>{clearTimeout(w);if(w)setSt('Status: Playing')}});return true}catch(e){return false}finally{clearTimeout(w)}}
 function noAudio(it){const a=$('#audiofb');if(!a)return;const txt=Array.isArray(it.audio)?it.audio.map((l,i)=>'Speaker '+(it.spk?it.spk[i]:'ABCAB'[i])+': '+l.text).join('\n\n'):it.audio;a.hidden=false;a.querySelector('button').onclick=()=>{a.innerHTML='<div class="txt" style="white-space:pre-wrap">'+esc(txt)+'</div>'}}
 
 /* ---------- rendering ---------- */
 function go(i){token++;clearInterval(rl);clearInterval(itemT);if(micLive)closeMic();rec=null;phase='';document.querySelectorAll('.ov').forEach(o=>o.remove());try{T&&T.stop()}catch(e){}
  idx=i;const it=ITEMS[i];const app=$('#app');window.scrollTo(0,0);
  const bk=back&&back.idx===i?back:null;back=null;itemEnd=0;
+ if(T&&T.prepare)T.prepare(ITEMS.slice(i,i+24).filter(x=>x.audio).slice(0,8).map(x=>x.audio));/* get the next recordings ready */
  if(it&&!bk)draftNow();
  if(!it){document.body.classList.remove('exam');finish();return}
  document.body.classList.add('exam');
@@ -592,17 +594,24 @@ const ZERO='0 = too limited to score, or not a proper response to this prompt be
 const SUMC='4 = complete, accurate summary showing full understanding; main ideas all found, combined concisely and reworded well, side details left out; smooth, with varied linking. 3 = good understanding; main ideas right with small omissions; some rewording but uneven, or extra detail gets in the way; ideas linked but not really combined; simple linking works. 2 = basic understanding; main points and minor detail not told apart; leans heavily on repeating pieces of the source; linking repetitive or wrong, takes effort to follow. 1 = relevant but not really a summary; disconnected ideas or excerpts, main ideas missing or wrong; hard to follow. ';
 const RUB={
  di:{Content:[6,'6 = full, accurate description that also interprets how the features relate; wide vocabulary used precisely; a listener could picture the whole image. 5 = main features accurate, some relationships noted but not developed; varied, suitable wording; only small details missing or wrong. 4 = simple accurate statements and basic relationships, but not every main feature; enough vocabulary, some repetition; a basic picture forms. 3 = mostly surface description with small inaccuracies; narrow, repeated simple wording; parts can be pictured but not the whole. 2 = very little, superficial, some inaccuracies; limited vocabulary; hard to picture. 1 = unconnected items or a list of points with no description; very restricted wording. '+ZERO]},
- rl:{Content:[6,'6 = clear, accurate, full understanding: main ideas restated naturally in own words and important points developed specifically; precise, varied vocabulary; logically ordered with effective linking. 5 = main ideas and some important details, mostly in own words with small slips; varied wording; connected and easy to follow. 4 = some main ideas and details, a few inaccurate or minor points; partly in own words; adequate but repetitive wording; ideas not well connected. 3 = some ideas, not fully accurate, main points not told apart from details; irrelevant or repeated lecture wording; narrow vocabulary; mostly unconnected. 2 = mostly inaccurate, incomplete or about minor points; leans on repeated lecture wording; hard to follow. 1 = isolated words and phrases from the lecture with no real meaning. '+ZERO]},
- sgd:{Content:[6,'6 = clear, accurate, full understanding: main ideas in own words with specific detail of each speaker\'s contribution, and the different viewpoints related and brought together; precise, varied vocabulary; well ordered and linked. 5 = main ideas and some important details of different speakers, mostly in own words; some relationships between viewpoints, partly brought together; varied wording; easy to follow. 4 = main ideas and some details of individual speakers, a few inaccurate or minor; more about individuals than how views relate, basic comparison at most; repetitive wording; not well connected. 3 = some accurate information but misses the substance or direction of the discussion; narrow, repeated wording; mostly unconnected. 2 = mostly inaccurate, incomplete or minor points; leans on repeated wording; hard to follow. 1 = isolated words and phrases with no real meaning. '+ZERO]},
+ rl:{Content:[6,'6 = clear, accurate, full understanding: main ideas restated naturally in own words and important points developed specifically; precise, varied vocabulary; logically ordered with effective linking. 5 = main ideas and some important details, mostly in own words with small slips; varied wording; connected and easy to follow. 4 = some main ideas and details, a few inaccurate or minor points; partly in own words; adequate but repetitive wording; ideas not well connected. 3 = some ideas, not fully accurate, main points not told apart from details; irrelevant or repeated lecture wording; narrow vocabulary; mostly unconnected. 2 = mostly inaccurate, incomplete or about minor points; leans on repeated lecture wording; hard to follow. 1 = single words or fragments of the talk repeated, with no real meaning. '+ZERO]},
+ sgd:{Content:[6,'6 = clear, accurate, full understanding: main ideas in own words with specific detail of each speaker\'s contribution, and the different viewpoints related and brought together; precise, varied vocabulary; well ordered and linked. 5 = main ideas and several key points from the different people, mostly in own words; some relationships between viewpoints, partly brought together; varied wording; easy to follow. 4 = main ideas and some details of individual speakers, a few inaccurate or minor; more about individuals than how views relate, basic comparison at most; repetitive wording; not well connected. 3 = some correct facts, but not what the discussion was really about or where it went; narrow, repeated wording; mostly unconnected. 2 = mostly inaccurate, incomplete or minor points; leans on repeated wording; hard to follow. 1 = isolated words and phrases with no real meaning. '+ZERO]},
  rts:{Content:[6,'6 = handles the situation effectively and fully achieves the main goal with the whole context considered; easy, flexible, precise; appropriate in tone, fully developed and persuasive beyond the prompt\'s own words. 5 = achieves the main goal with some attention to context and only small omissions; clear and accurate with varied, suitable wording. 4 = partly achieves the main goal with some omissions or misreadings; adequate, suitable wording with small inaccuracies. 3 = partly achieves only the most basic part of the goal, little attention to context; limited wording, some unsuitable, may repeat the prompt. 2 = some relevant content but the main goal is not achieved or the specifics are not addressed; inaccuracies affect meaning, or it mostly reuses the prompt. 1 = relevant but misunderstands the situation, or isolated words from the prompt, or a bare suitable reply with no support at all. '+ZERO]},
  swt:{Content:[4,SUMC+ZERO],Grammar:[2,'2 = correct grammatical structure; 1 = errors that do not hinder communication; 0 = faulty structure that could hinder communication'],Vocabulary:[2,'2 = appropriate word choice; 1 = some wrong word choices that do not hinder communication; 0 = faulty word choice that could hinder communication']},
  sst:{Content:[4,SUMC+ZERO],Grammar:[2,'2 = correct structures; 1 = errors that do not hinder communication; 0 = faulty structure that could hinder communication'],Vocabulary:[2,'2 = appropriate word choice; 1 = some wrong word choices that do not hinder communication; 0 = faulty word choice that could hinder communication'],Spelling:[2,'2 = no spelling errors; 1 = exactly one; 0 = more than one (British, American and Australian spellings are all correct)']},
  essay:{Content:[6,'6 = answers the prompt fully and in depth, issue reworded in own words, important points developed specifically, convincing support and relevant examples throughout. 5 = answers it adequately with a persuasive argument, relevant ideas and good supporting detail, small exceptions. 4 = answers the main point; generally convincing but lacks depth; support uneven. 3 = relevant but main points not dealt with adequately; support often missing or unsuitable. 2 = superficial attempt, mostly generic statements or repeated prompt wording; little real support. 1 = incomplete understanding; generic or repetitive phrases; support disjointed. '+ZERO],
   'Development, structure and coherence':[6,'6 = effective logical structure, smooth; systematic argument with developed introduction and conclusion; clear, well-ordered paragraphs; varied linking used well. 5 = suitable conventional structure, mostly smooth; introduction, conclusion and logical paragraphs; linking clear with a few abrupt transitions. 4 = conventional structure mostly there but parts missing or hard to follow; simple paragraphs not always effective; ideas not well connected. 3 = traces of structure; simple or disconnected points; a position but not a developed argument; paragraphs poor or missing. 2 = little recognisable structure, disorganised; a position may be there without development; only simple linking. 1 = disconnected ideas, no clear position. 0 = no recognisable structure'],
-  Grammar:[2,'2 = consistent control of complex language, errors rare; 1 = fairly high control, no mistakes that would mislead; 0 = mainly simple structures and/or several basic mistakes'],
+  Grammar:[2,'2 = consistent control of complex language, errors rare; 1 = fairly high control, no mistakes that would mislead; 0 = mostly simple sentences, or a number of basic mistakes'],
   'General linguistic range':[6,'6 = varied expressions used with ease and precision, no sign of restriction, errors rare and minor. 5 = varied, suitable wording, ideas clear without much restriction, occasional errors. 4 = enough range for basic ideas; limits show with complex or abstract ideas (repetition, roundabout wording); some lapses in clarity. 3 = narrow range, simple expressions repeated; only simple ideas; errors sometimes disrupt reading. 2 = limited, simple wording; some ideas unclear; frequent basic errors. 1 = very restricted; generally unclear; errors throughout. 0 = meaning cannot be reached'],
-  'Vocabulary range':[2,'2 = good command of a broad vocabulary including idiomatic expressions; 1 = good range for general academic topics, gaps cause some imprecision; 0 = mainly basic vocabulary, not enough for the topic'],
+  'Vocabulary range':[2,'2 = wide vocabulary used well, idioms included; 1 = good range for general academic topics, gaps cause some imprecision; 0 = mainly basic vocabulary, not enough for the topic'],
   Spelling:[2,'2 = no spelling errors; 1 = exactly one; 0 = more than one (British, American and Australian spellings are all correct)']}};
+/* A private copy of the official wording (settings/rubric.json in the user's own data folder) is used when there is one.
+   It is never part of the app: only the summary above is. Every band must be there, with the same maximum. */
+let OWNRUB=false;
+function useRubric(doc){const tr=doc&&doc.traits;if(!tr||typeof tr!=='object')return;let n=0;
+ for(const t in RUB)for(const k in RUB[t]){const x=tr[t]&&tr[t][k],m=RUB[t][k][0];if(!x||typeof x!=='object')continue;const l=[];for(let i=m;i>=0;i--){const s=x[i];if(typeof s!=='string'||!s.trim()||s.length>1600)break;l.push(i+' = '+s.trim())}
+  if(l.length===m+1){RUB[t][k]=[m,l.join(' ')];n++}}
+ OWNRUB=n>0}
 /* Form check with the exact reason, so a zero is never a mystery */
 const ABBR=/\b(e\.g|i\.e|etc|vs|Dr|Mr|Mrs|Ms|Prof|St|U\.S|U\.K|U\.N|No|approx|Fig|Inc|Ltd|Jr|Sr)\.$/i;
 function sentenceBreak(raw){const re=/[.!?]["')\]]?\s+["'(\[]?[A-Z]/g;let m;while((m=re.exec(raw))){const before=raw.slice(0,m.index+1),w=before.split(/\s+/).pop();
@@ -783,8 +792,8 @@ async function finish(){const tk=token,run=RUN,items=ITEMS;if(run.closed)return;
  app.innerHTML=`<p class="small">${esc(run.title)}</p><div class="stars" role="img" aria-label="${nStar} of 3 stars">${[0,1,2].map(k=>STAR(k<nStar)).join('')}</div><div class="xpgain">+${(gAfter.xp-gBefore.xp).toLocaleString('en')} XP${gAfter.level>gBefore.level?' · Level up! You reached level '+gAfter.level:''}</div><h1>Estimated ${label.toLowerCase()}</h1><div class="big">${ov}</div><p class="ins">Goal: ${esc(G().n)}. ${keys.filter(s=>sc[s]!=null).map(s=>SN[s]+' '+sc[s]+' of '+G()[s]+' needed'+(sc[s]>=G()[s]?' ✓':' ('+(G()[s]-sc[s])+' short)')).join(' · ')}</p>
  ${status?`<p class="ins" id="chk" role="status"><b>${esc(status)}</b></p>`:''}
  ${keys.map(s=>`<div class="sk"><span>${SN[s]}${main&&!main.includes(s)?' (also)':''}</span><div class="bar"><i style="width:${sc[s]==null?0:(sc[s]-10)/80*100}%;${sc[s]!=null&&sc[s]<G()[s]?'background:var(--bad)':''}"></i><u style="position:absolute;top:-3px;bottom:-3px;left:${(G()[s]-10)/80*100}%;border-left:2px solid var(--ink)"></u></div><b>${sc[s]??'–'}</b></div>`).join('')}
- <p class="small">Scored with the traits and skills in Pearson's 2026 PTE Academic Score Guide: each question earns trait points (Content, Oral fluency, Pronunciation, Form and so on), each question counts towards specific skills, and a zero for Content or Form zeroes the whole response. * marks an estimated trait. Pronunciation can only be judged from what speech recognition captured, so treat speaking scores as a guide, not Pearson's result. The overall score here is the average of the skills; Pearson doesn't publish its formula, and says its overall score is not an average.</p>
- <p class="warn">${esc(sbLine())}</p>${saveWarn?`<p class="warn">${esc(saveWarn)}</p>`:''}
+ <p class="small">Scored with the traits and skills in Pearson's 2026 PTE Academic Score Guide: each question earns trait points (Content, Oral fluency, Pronunciation, Form and so on), each question counts towards specific skills, and a zero for Content or Form zeroes the whole response. * marks an estimated trait. Pronunciation can only be judged from what speech recognition captured, so treat speaking scores as a guide, not Pearson's result. The overall score here is the average of the skills; Pearson doesn't publish its formula, and says it doesn't simply average the skills.</p>
+ <p class="warn">${isTest(att)?'':'This drill is practice: it counts for XP and quests, not for your score board. '}${esc(sbLine())}</p>${saveWarn?`<p class="warn">${esc(saveWarn)}</p>`:''}
  <div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><button id="cp">Copy results</button><button class="ghost" id="again">${firstMock?'See my plan':'Back to my plan'}</button></div>
  <table class="stack"><thead><tr><th>Question</th><th>Score</th><th>Feedback</th></tr></thead><tbody>${det.items.map(d=>`<tr><td><b>${esc(NAMES[d.t])}</b></td><td class="n">${d.f==null?'–':Math.round(d.f*100)+'%'}<div class="small">${esc(d.detail)}</div></td><td>${esc(d.fb)}</td></tr>`).join('')}</tbody></table>`;
  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(summary+'\n\n'+sbLine());$('#cp').textContent='Copied'}catch(e){$('#cp').textContent='Copy blocked — select the table instead'}};
@@ -893,6 +902,7 @@ Return only JSON with one array per set: {${jobs.map(x=>'"'+x.t+'":[ITEM, ...]')
  /* top up anything missing or unusable */
  for(const x of jobs)if(x.res.length<x.n)x.res=[...x.res,...await genType(x.t,x.n-x.res.length)].slice(0,x.n)}
 async function startGen(title,groups,main,kind,part){if(!S){alertBox('Writing new questions needs a Claude or Gemini API key. Add one in .env (see the README) and restart the server, or try a ready-made set.');return}
+ if(T&&T.warm&&groups.some(g=>g.plan.some(([t])=>['rs','rl','asq','sgd','rts','sst','lmcm','lfib','hcs','lmcs','smw','hiw','wfd'].includes(t))))T.warm();/* load the natural voice while the questions are written */
  token++;$('#exit').hidden=false;$('#sec').textContent='Building your test';$('#qn').textContent='';$('#tm').textContent='';$('#next').hidden=true;
  const jobs=[];groups.forEach((g,gi)=>g.plan.forEach(([t,n])=>jobs.push({gi,t,n,res:null})));const z=await sizes();
  const app=$('#app');app.innerHTML=`<h1>Writing fresh questions…</h1><p class="ins" id="prog"></p><div class="bar"><i id="pb"></i></div><p class="small">${z.write?'Several question types are written at once. On a free key this can slow down if its per-minute limit is reached.':jobs.length>8?'A full-length test takes 2–4 minutes to write.':'This takes about half a minute to a minute.'}</p>`;const tk=token;
@@ -927,8 +937,8 @@ const addDays=(a,n)=>{const d=new Date(a+'T12:00');d.setDate(d.getDate()+n);retu
 const fmtDay=d=>new Date(d+'T12:00').toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'});
 async function loadProgress(){DBX=await use('db');let loaded=false;
  if(DBX){try{const tmo=new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),10000));
-  const [a,p,s,d,f,mk]=await Promise.race([Promise.all([DBX.collection('attempts').get(),DBX.collection('plans').get(),DBX.doc('settings/main').get(),DBX.collection('drafts').get(),DBX.doc('settings/prefs').get(),DBX.doc('settings/marking').get()]),tmo]);
-  ATT=a.docs.map(d=>d.data());PLANS={};p.docs.forEach(d=>PLANS[d.id]=d.data());SET=s.exists?{...s.data()}:{};DRAFTS=d.docs.map(x=>x.data()).filter(x=>x&&x.id&&Array.isArray(x.items)&&x.r);if(f.exists)loadPrefs(f.data());if(mk.exists&&mk.data().notes)MARK={...MARK,...mk.data()};loaded=true}
+  const [a,p,s,d,f,mk,rb]=await Promise.race([Promise.all([DBX.collection('attempts').get(),DBX.collection('plans').get(),DBX.doc('settings/main').get(),DBX.collection('drafts').get(),DBX.doc('settings/prefs').get(),DBX.doc('settings/marking').get(),DBX.doc('settings/rubric').get()]),tmo]);
+  ATT=a.docs.map(d=>d.data());PLANS={};p.docs.forEach(d=>PLANS[d.id]=d.data());SET=s.exists?{...s.data()}:{};DRAFTS=d.docs.map(x=>x.data()).filter(x=>x&&x.id&&Array.isArray(x.items)&&x.r);if(f.exists)loadPrefs(f.data());if(mk.exists&&mk.data().notes)MARK={...MARK,...mk.data()};if(rb.exists)try{useRubric(rb.data())}catch(e){};loaded=true}
   catch(e){saveWarn='Your saved progress could not be loaded. Check that PTE Quest is still running, then reload this page before you practise.'}}
  else{ATT=lsG('pte-att',[]);PLANS=lsG('pte-plans',{});SET=lsG('pte-set',{});saveWarn='Progress could not be loaded from this browser\'s storage, so it may not be kept. Turn off private browsing or allow site data for this page.'}
  /* results that could only be kept outside the store last time */
@@ -1010,6 +1020,8 @@ const fullMock=a=>{if(a.kind!=='mock')return false;const q=a.items.filter(x=>x.t
 const baseline=()=>ATT.find(fullMock);
 /* a test or drill with under 75% of its questions answered was abandoned: it doesn't count towards scores */
 const usable=a=>{const q=(a.items||[]).filter(x=>x.t!=='pi');return q.length>0&&q.filter(x=>x.a).length/q.length>=.75};
+/* only full mocks and sectional tests make up the scores in My plan; single-type drills are practice */
+const isTest=a=>a.kind==='mock'||a.kind==='part';
 const since=(upto)=>{const b=baseline();return b?ATT.filter(a=>a.ts>=b.ts&&usable(a)&&(!upto||a.date<=upto)):[]};
 function typeAvgs(list){const m={};list.forEach(a=>a.items.forEach(x=>{if(x.f==null||!SK[x.t]||x.t==='pi')return;(m[x.t]=m[x.t]||[]).push(x)}));const o={},sk={};
  for(const t in m){const l=m[t].slice(-6);o[t]=l.reduce((p,c)=>p+c.f,0)/l.length;sk[t]={};for(const s of SK[t]){const v=l.map(x=>x.p&&x.p[s]&&x.p[s][1]?x.p[s][0]/x.p[s][1]:x.f);sk[t][s]=v.reduce((p,c)=>p+c,0)/v.length}}
@@ -1018,7 +1030,7 @@ function estimate(avg){const o={};for(const s in SKN){let a=0,w=0;for(const t in
 const need=t=>Math.min(1,(G()[SK[t][0]]-10)/80);
 function focus(avg,est){return Object.keys(N_T).filter(t=>t!=='pi').map(t=>{const a=avg[t],gap=Math.max(0,need(t)-(a??.5)),below=SK[t].filter(s=>est[s]!=null&&est[s]<G()[s]).length;
  return {t,a,need:need(t),score:gap*Object.values(SKP[t]||{}).reduce((x,y)=>x+y,0)*(N_T[t]||1)*(below?1+.5*below:.25)}}).sort((x,y)=>y.score-x.score)}
-function makePlan(d){const left=dayDiff(d,EXAM),avg=typeAvgs(since()),est=estimate(avg),f=focus(avg,est);
+function makePlan(d){const left=dayDiff(d,EXAM),avg=typeAvgs(since()),est=estimate(typeAvgs(since().filter(isTest))),f=focus(avg,est);
  if(left<=0)return {tasks:[],note:'Exam day. No practice today: arrive early, warm up your voice, and start speaking at every beep.'};
  if(left===1)return {tasks:[{k:'drill',t:f[0].t,n:Math.min(5,QTY[f[0].t])}],note:'The day before the exam: one short drill, then rest. Check your ID, the test centre address and your travel time.'};
  if(left<=3)return {tasks:[{k:'mock'},{k:'drill',t:f[0].t,n:QTY[f[0].t]}],note:'Final run-in: a full mock under exam conditions, then fix your weakest question type.'};
@@ -1032,8 +1044,8 @@ function dayPct(d){const p=PLANS[d];if(!p||!p.tasks||!p.tasks.length)return null
 const taskName=t=>t.k==='drill'?NAMES[t.t]+' drill':t.k==='part'?SECT[t.p].name+' test':'Full mock test';
 const taskUnit=(t,q)=>t.k==='drill'?q.c+' of '+q.n+' questions':(q.c?'Done':'Not started');
 
-/* ---------- score board: everything finished so far ---------- */
-function boardEst(){const all=ATT.filter(a=>Array.isArray(a.items)&&usable(a));const est=estimate(typeAvgs(all));const ok=Object.values(est).every(v=>v!=null);
+/* ---------- score board: every sectional test and full mock finished so far ---------- */
+function boardEst(){const all=ATT.filter(a=>Array.isArray(a.items)&&isTest(a)&&usable(a));const est=estimate(typeAvgs(all));const ok=Object.values(est).every(v=>v!=null);
  return {all,est,ov:ok?Math.round(Object.values(est).reduce((a,b)=>a+b,0)/4):null}}
 function sbLine(){const {est,ov}=boardEst();return 'Score board now: Overall '+(ov??'–')+' · '+Object.keys(SKN).map(s=>SKN[s]+' '+(est[s]??'–')).join(' · ')}
 function scoreBoard(){const {all,est,ov}=boardEst(),b=baseline(),bs=b?estimate(typeAvgs([b])):{};
@@ -1042,7 +1054,7 @@ function scoreBoard(){const {all,est,ov}=boardEst(),b=baseline(),bs=b?estimate(t
   return `<div class="col ${met?'met':''}" style="--cc:var(--c-${s});--f:${v==null?0:x(v)};--g:${x(t)};--b:${bv==null?0:x(bv)}">
    <div><span class="cn">${SKN[s]}</span><b>${v??'–'}</b><span class="cs">${v==null?'No results yet':met?'✓ Goal met':(t-v)+' to go'}</span></div>
    <div class="tube" role="img" aria-label="${SKN[s]}: now ${v??'no score'}, goal ${t}${bv!=null?', first mock '+bv:''}"><i class="fill"></i>${bv!=null?'<i class="base"></i>':''}<i class="goal"><em>${met?'✓ ':''}${t}</em></i></div></div>`}).join('');
- if(!all.length)return `<div class="cols">${cols}</div><p class="small">Your scores fill these columns after your first finished test or drill.</p>`;
+ if(!all.length)return `<div class="cols">${cols}</div><p class="small">Your scores fill these columns after your first finished sectional test or full mock. Single-type drills are practice and don't count here.</p>`;
  const last=f=>[...all].reverse().find(f);
  const rows=[['Full mock',a=>a.kind==='mock'],['Part 1: Speaking & Writing',a=>a.part==='part1'],['Part 2: Reading',a=>a.part==='part2'],['Part 3: Listening',a=>a.part==='part3']].map(([n,f])=>{const a=last(f);
   if(!a)return `<tr><td>${n}</td><td class="small">Not taken yet</td><td></td></tr>`;const sc=a.sc||{};
@@ -1050,9 +1062,9 @@ function scoreBoard(){const {all,est,ov}=boardEst(),b=baseline(),bs=b?estimate(t
  const nq=all.reduce((s,a)=>s+a.items.filter(x=>x.a).length,0);
  return `<div class="cols">${cols}</div>
   <div class="legend2"><span><i class="lgg"></i>Your goal</span>${b?'<span><i class="lgb"></i>Your first mock</span>':''}<span>Filled to your current estimate</span></div>
-  <div class="sumrow"><span>Overall <b>${ov??'–'}</b></span><span><b>${nq}</b> questions answered</span></div>
+  <div class="sumrow"><span>Overall <b>${ov??'–'}</b></span><span><b>${nq}</b> questions answered in tests</span></div>
   <details style="margin-top:12px"><summary>Latest test results and how these scores work</summary>
-  <p class="small">Each column uses your last six attempts at every question type, weighted by Pearson's trait points. Tests with under 75% of questions answered are left out. A full mock gives the truest picture.</p>
+  <p class="small">Only sectional tests and full mocks count here, not single-type drills. Each column uses your last six attempts at every question type in those tests, weighted by Pearson's trait points. Tests with under 75% of questions answered are left out. A full mock gives the truest picture.</p>
   <table class="sbl stack"><thead><tr><th>Latest result</th><th>Skill scores</th><th>Date</th></tr></thead><tbody>${rows}</tbody></table></details>`}
 
 /* ---------- game layer: XP, levels, streak ---------- */
@@ -1080,7 +1092,7 @@ function goalRows(b,now){return Object.keys(SKN).map(s=>{const t=G()[s],x=v=>((v
   <div class="gt" role="img" aria-label="${SKN[s]}: baseline ${bv??'none'}, now ${nv??'none'}, goal ${t}"><i class="gfill" style="width:${nv==null?0:x(nv)};background:var(--c-${s})"></i>${bv!=null?`<span class="gb" style="left:${x(bv)}" title="Baseline ${bv}"></span>`:''}<span class="gtg" style="left:${x(t)}" title="Goal ${t}"></span></div>
   <span class="gs ${nv!=null&&nv>=t?'ok':''}">${esc(state)}</span></div>`}).join('')}
 function trendSeries(){const b=baseline();if(!b)return {days:[],ser:{}};const end=today()<b.date?b.date:today();const days=[];for(let d=b.date;d<=end;d=addDays(d,1))days.push(d);
- const ser={S:[],W:[],R:[],L:[]};days.forEach(d=>{const e=estimate(typeAvgs(since(d)));for(const s in ser)ser[s].push(e[s])});return {days,ser}}
+ const ser={S:[],W:[],R:[],L:[]};days.forEach(d=>{const e=estimate(typeAvgs(since(d).filter(isTest)));for(const s in ser)ser[s].push(e[s])});return {days,ser}}
 function drawTrend(){const box=$('#trend');if(!box)return;const svg=box.querySelector('svg'),tip=$('#ttip');const {days,ser}=trendSeries();if(!days.length)return;
  const W=svg.clientWidth,H=svg.clientHeight,narrow=W<520,ml=34,mr=narrow?52:104,mt=12,mb=26;const last=EXAM>days[days.length-1]?EXAM:days[days.length-1];const span=Math.max(1,dayDiff(days[0],last));
  const X=d=>ml+(W-ml-mr)*dayDiff(days[0],d)/span,Y=v=>mt+(H-mt-mb)*(1-(v-10)/80);
@@ -1108,15 +1120,15 @@ function planView(){const app=$('#app'),b=baseline(),left=dayDiff(today(),EXAM);
  const head=`<div class="hero2"><div class="count"><b>${Math.max(0,left)}</b><span>${left===1?'day':'days'} to your exam</span><small>${esc(fmtDay(EXAM))}</small></div>
   <div class="hgoal"><p>${esc(G().n)} needs Speaking ${G().S}, Writing ${G().W}, Reading ${G().R} and Listening ${G().L}. Each skill must reach its own minimum.</p>${goalSel}</div></div>
   ${saveWarn?`<p class="warn">${esc(saveWarn)}</p>`:''}${noticeCard()}`;
- const foot=SAVEDIN?`<p class="small">Your results, answers and settings are saved on this computer in ${esc(SAVEDIN)}</p>`:'';
+ const foot=`<p class="small">PTE Quest is an independent study tool. It is not connected with or approved by Pearson. PTE and PTE Academic are Pearson's trademarks.</p>`+(SAVEDIN?`<p class="small">Your results, answers and settings are saved on this computer in ${esc(SAVEDIN)}</p>`:'');
  if(!b){app.innerHTML=TABS()+playerHub()+head+scoreBoard()+`<div class="card2"><h2>Start with a full mock</h2><p class="ins">Take a full mock test first. Your goal chart, daily practice goals and progress tracking all start from your first mock, so it is worth doing under real conditions: headset on, quiet room, no pauses.</p>
   <div style="display:flex;gap:10px;flex-wrap:wrap"><button id="bm-ai">Full mock — new AI test (${[...P1,...P2,...P3].reduce((a,x)=>a+x[1],0)} questions)</button><button class="ghost" id="bm-b">Ready-made Mock B</button><button class="ghost" id="bm-a">Short mock A (33 questions)</button></div>
-  <p class="small" style="margin-top:10px">Anything you practise before the first mock isn't counted.</p></div>`+foot;
+  <p class="small" style="margin-top:10px">Sectional tests and full mocks count on your score board; single-type drills don't.</p></div>`+foot;
   bindTabs();bindSettings();$('#bm-ai').onclick=()=>startGen('Full mock test — AI',['part1','part2','part3'].map(k=>({intro:secIntro(k),plan:SECT[k].plan})),null,'mock');
   $('#bm-b').onclick=()=>runItems('Mock B (ready-made)',bankMock(0),null,'mock');$('#bm-a').onclick=()=>runItems('Short mock A',MOCK,null,'mock');return}
  const d=today();if(!PLANS[d]&&left>=0){const p=makePlan(d);savePlan(d,p)}
  const plan=PLANS[d]||{tasks:[],note:''};const pct=dayPct(d);
- const avg=typeAvgs(since()),now=estimate(avg),f=focus(avg,now),mocksDone=ATT.filter(a=>a.kind==='mock').length;
+ const avg=typeAvgs(since()),now=estimate(typeAvgs(since().filter(isTest))),f=focus(avg,now),mocksDone=ATT.filter(a=>a.kind==='mock').length;
  const tasks=(plan.tasks||[]).map((t,i)=>{const q=taskProg(t,d),done=q.c>=q.n;return `<div class="task ${done?'done':''}"><span class="tick" aria-hidden="true">✓</span><div class="tn"><b>${esc(taskName(t))}<span class="xpc">+${questXP(t)} XP</span></b><span class="small">${esc(taskUnit(t,q))}</span></div>
   <div class="bar"><i style="width:${q.c/q.n*100}%"></i></div><div class="tb"><button data-ta="${i}" ${done?'class="ghost"':''}>${done?'Practise again':'Start'}</button><button class="ghost" data-tr="${i}">Ready-made</button></div></div>`}).join('');
  const days=[];for(let x=b.date;x<=EXAM;x=addDays(x,1))days.push(x);
@@ -1125,8 +1137,8 @@ function planView(){const app=$('#app'),b=baseline(),left=dayDiff(today(),EXAM);
  const done=days.filter(x=>x<=d&&dayPct(x)>=100).length,count=days.filter(x=>x<=d&&x!==EXAM).length;
  app.innerHTML=TABS()+playerHub()+head+scoreBoard()+`
  <div class="card2"><div class="hd"><div><h2>Today's quests</h2><p class="small" style="margin:0">${esc(plan.note||'')}</p></div><div class="ring" style="--p:${pct??0}" role="img" aria-label="${pct??0}% of today's quests done"><b>${pct??0}%</b></div></div>${tasks||'<p class="ins">No practice scheduled today.</p>'}
-  <p class="small">"Start" writes fresh AI questions; "Ready-made" begins instantly. Every question you answer counts, whichever mode it comes from.</p></div>
- <div class="card2"><h2>Your climb since the first mock</h2><p class="ins">Your estimated score in each skill, day by day, with each goal as a dashed line. Hover to see a day's numbers.</p>
+  <p class="small">"Start" writes fresh AI questions; "Ready-made" begins instantly. Every question you answer counts towards your quests and XP. Only sectional tests and full mocks change your score board.</p></div>
+ <div class="card2"><h2>Your climb since the first mock</h2><p class="ins">Your estimated score in each skill, day by day, from your sectional tests and full mocks, with each goal as a dashed line. Hover to see a day's numbers.</p>
   <div id="trend" class="fig2"><svg role="img" aria-label="Estimated skill scores by day since your first mock, with goal lines"></svg><div id="ttip" class="ttip" hidden></div></div>
   <div class="lg">${Object.keys(SKN).map(s=>`<span><i style="background:var(--c-${s})"></i>${SKN[s]} (goal ${G()[s]}, dashed)</span>`).join('')}</div></div>
  <div class="card2"><h2>Boss battles: focus next</h2><p class="ins">Where the most marks are waiting: how far each question type is from the level your goal needs, weighted by the marks it carries.</p>
@@ -1152,7 +1164,7 @@ function bindSettings(){bindNotices();const d2=$('#diff2');if(d2)d2.onchange=()=
 /* ---------- score insights: weight of each question type per skill ---------- */
 const PARTOF=t=>P1.some(x=>x[0]===t)?'Part 1':P2.some(x=>x[0]===t)?'Part 2':'Part 3';
 function weights(){const W={};for(const s in SKN){let tot=0;const rows=[];for(const t in N_T){if(t==='pi')continue;const pt=(SKP[t]||{})[s];if(!pt)continue;const v=pt*N_T[t];tot+=v;rows.push({t,v})}rows.forEach(r=>r.w=r.v/tot);W[s]=rows.sort((a,b)=>b.w-a.w)}return W}
-function insightsView(){const W=weights(),avg=typeAvgs(ATT.filter(a=>Array.isArray(a.items)&&usable(a))),est=estimate(avg);
+function insightsView(){const W=weights(),avg=typeAvgs(ATT.filter(a=>Array.isArray(a.items)&&usable(a))),est=boardEst().est;
  const sk=(t,s)=>avg.sk&&avg.sk[t]&&avg.sk[t][s]!=null?avg.sk[t][s]:avg[t];
  const overall={};for(const s in W)W[s].forEach(r=>overall[r.t]=(overall[r.t]||0)+r.w/4);
  const top=Object.entries(overall).sort((a,b)=>b[1]-a[1]);
@@ -1172,10 +1184,10 @@ function insightsView(){const W=weights(),avg=typeAvgs(ATT.filter(a=>Array.isArr
   <section class="isec itop"><h2>Biggest-mark question types overall</h2><p class="small">Share of your overall score, averaged across the four skills.</p>
   <div class="tops">${top.slice(0,8).map(([t,w],i)=>`<div class="tp"><span class="tr">${i+1}</span><b>${esc(NAMES[t])}</b><span class="iwb"><i style="width:${w/top[0][1]*100}%"></i></span><span class="tw">${pct(w)}%</span></div>`).join('')}</div></section>
   ${secs}
-  <section class="isec"><h2>How the AI's marking is checked</h2><p class="small">After every test, a second check goes over the AI's marks and the answer keys of questions you got wrong, and corrects mistakes. When a mark was wrong, it writes a short note so the same mistake is less likely next time.</p>
+  <section class="isec"><h2>How the AI's marking is checked</h2><p class="small">${OWNRUB?"Marking uses the official band wording from your private copy on this computer.":"Marking uses our own summary of the official bands."} After every test, a second check goes over the AI's marks and the answer keys of questions you got wrong, and corrects mistakes. When a mark was wrong, it writes a short note so the same mistake is less likely next time.</p>
   <p class="ins">${MARK.checked||0} answer${MARK.checked===1?'':'s'} checked · ${MARK.corrected||0} mark${MARK.corrected===1?'':'s'} corrected · ${MARK.keys||0} answer key problem${MARK.keys===1?'':'s'} found</p>
   ${Object.keys(MARK.notes).length?`<details><summary>Marking notes learned so far</summary>${Object.entries(MARK.notes).map(([t,l])=>`<p class="small" style="margin:8px 0 2px"><b>${esc(NAMES[t]||t)}</b></p><ul class="small">${l.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>`).join('')}<button class="ghost" id="mkr">Forget these notes</button></details>`:''}</section>
-  <p class="small">"Points possible" is your current gap on that question type multiplied by its weight, on the 10–90 scale. Your averages use your last six attempts at each type.</p></div>`;
+  <p class="small">"Points possible" is your current gap on that question type multiplied by its weight, on the 10–90 scale. Your averages use your last six attempts at each type, drills included. The score beside each skill comes from sectional tests and full mocks only, like your score board.</p></div>`;
  $('#app').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;home()});
  const mr=$('#mkr');if(mr)mr.onclick=async()=>{MARK={...MARK,notes:{},ts:Date.now()};await put('settings/marking',MARK);insightsView()};
  $('#app').querySelectorAll('[data-dr]').forEach(b=>b.onclick=()=>{const t=b.dataset.dr,n=QTY[t]||5;S?startGen(NAMES[t]+' drill ('+n+')',[{intro:{type:'intro',sec:SECOF(t),title:NAMES[t]+' drill',body:INS[t]},plan:[[t,n]]}],[SK[t][0]],'drill'):runItems(NAMES[t]+' drill (ready-made)',readyDrill(t,n),[SK[t][0]],'drill')})}
@@ -1191,7 +1203,7 @@ function libView(){const cnt=p=>p.reduce((a,x)=>a+x[1],0),total=cnt(P1)+cnt(P2)+
  $('#app').innerHTML=TABS()+`<div class="lib"><h1>Practice library</h1>
  <p class="ins">Everything behaves like the real test: the same three parts, real question counts and timings, a microphone that opens on a beep and closes after 3 seconds of silence, recordings that play once, and no going back. "New AI" writes brand-new questions each time; ready-made sets start instantly. Everything you finish counts towards your plan.</p>
  <div class="grid2">
-  <div class="chk"><b>Headset check</b><p>You should hear a short sentence.</p><button class="ghost" id="tt">Play audio</button> <span class="small" id="ttr"></span></div>
+  <div class="chk"><b>Headset check</b><p>You should hear a short sentence.</p><button class="ghost" id="tt">Play audio</button> <span class="small" id="ttr"></span><div class="small" id="vst" role="status" style="margin-top:8px"></div><button class="ghost" id="vin" hidden style="margin-top:6px">Get natural voices</button></div>
   <div class="chk"><b>Microphone check</b><p>Press Start, say "testing one two three", then Stop.</p><button class="ghost" id="mt">Start</button><div class="live" id="mtr"></div></div>
  </div>
  <div class="setrow" style="margin:4px 0 6px"><label>Difficulty of new AI questions <select id="diff"><option value="real" ${DIFF==='real'?'selected':''}>Real exam level (recommended)</option><option value="hard" ${DIFF==='hard'?'selected':''}>Slightly harder</option></select></label>${window.claude&&window.claude.keySettings?' <button class="ghost" id="apikey" type="button">AI key</button>':''}</div>
@@ -1215,6 +1227,10 @@ function libView(){const cnt=p=>p.reduce((a,x)=>a+x[1],0),total=cnt(P1)+cnt(P2)+
  $('#dgo').onclick=()=>{const {t,n}=dr();startGen(NAMES[t]+' drill ('+n+')',[{intro:{type:'intro',sec:SECOF(t),title:NAMES[t]+' drill',body:INS[t]},plan:[[t,n]]}],[SK[t][0]],'drill')};
  $('#dgr').onclick=()=>{const {t,n}=dr();runItems(NAMES[t]+' drill (ready-made)',readyDrill(t,n),[SK[t][0]],'drill')};
  $('#mockai').onclick=()=>startGen('Full mock test — AI',['part1','part2','part3'].map(part),null,'mock');
+ const V=window.claude&&window.claude.voice;if(V){const show=v=>{const e=$('#vst'),b=$('#vin');if(!e||!b)return;b.hidden=true;if(!v){e.textContent='';return}
+   const mb=x=>Math.round(x/1e6);e.textContent=v.state==='ready'?'Natural voices are on for AI-written questions.':v.state==='downloading'?'Downloading natural voices: '+mb(v.done)+' of '+mb(v.total)+' MB':v.state==='error'?(v.error||'The download failed.'):'AI-written questions use your computer\'s own voices. Natural voices are a free '+mb(v.total)+' MB download.';
+   if(v.state==='none'||v.state==='error'){b.hidden=false;b.textContent=v.state==='error'?'Try again':'Get natural voices'}};
+  V.status().then(show);if(!window.__vw)window.__vw=V.onChange(v=>show(v));$('#vin').onclick=()=>V.install()}
  $('#tt').onclick=async()=>{$('#ttr').textContent=T?'Playing…':'Audio isn\'t available in this browser.';if(T){const ok=await play('This is an audio check. If you can hear this clearly, your headset is working.');$('#ttr').textContent=ok?'Done. Adjust your volume if needed.':'Audio failed to play.'}};
  let on=false;$('#mt').onclick=()=>{if(!D){$('#mtr').textContent='Dictation isn\'t available here, so speaking questions will fall back to typing.';return}
   if(!on){on=true;rec=null;$('#mt').textContent='Stop';$('#mtr').textContent='Listening…';D.start().catch(e=>{on=false;$('#mt').textContent='Start';$('#mtr').textContent=e&&e.code==='not_granted'?'Microphone access was declined.':'Could not start. Try again.'})}

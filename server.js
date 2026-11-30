@@ -6,11 +6,26 @@
  */
 'use strict';
 const http = require('http');
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { PROVIDERS, ask, cleanKey } = require('./public/providers.js');
+
+// Set when running as PTE-Quest.exe (see scripts/build-exe.js): the pages are then inside the program.
+const sea = (() => { try { const s = require('node:sea'); return s.isSea() ? s : null; } catch (e) { return null; } })();
+// The exe has its own window: without this it would close before an error could be read.
+function stop(message, code) {
+  console.log(message);
+  if (!sea || !process.stdin.isTTY) process.exit(code);
+  console.log('Press Enter to close this window.');
+  process.stdin.once('data', () => process.exit(code));
+}
+if (sea) {
+  process.title = 'PTE Quest';
+  process.on('uncaughtException', (e) => stop('Something went wrong: ' + (e.stack || e.message), 1));
+}
 
 // Load .env (KEY=value lines) without any package.
 const envFile = path.join(__dirname, '.env');
@@ -133,9 +148,98 @@ async function store(req, res, url) {
   }
 }
 
+/* ---------------- Natural voice ----------------
+ * Kokoro (Apache-2.0) speaks AI-written questions on this computer. Its files are downloaded once, when
+ * the user agrees, from the pinned addresses below and kept only if they match these checksums. */
+const VOICE_DIR = path.join(DATA_DIR, 'voice', 'kokoro-1');
+const VOICE_MODEL = 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/';
+const VOICE_FILES = {
+  'kokoro.web.js': ['https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js', 2135146, '6067712fe4c43cdb36c762f860a5ab8d96ea1d9c8882466438eb9f3d0d20be8f'],
+  'ort/ort-wasm-simd-threaded.jsep.mjs': ['https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1/dist/ort-wasm-simd-threaded.jsep.mjs', 44484, '08fb86ec433c78bfb032c5d84a68b8e8e5a8d81268fa39e24314179a5767a5b9'],
+  'ort/ort-wasm-simd-threaded.jsep.wasm': ['https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1/dist/ort-wasm-simd-threaded.jsep.wasm', 21596019, 'c46655e8a94afc45338d4cb2b840475f88e5012d524509916e505079c00bfa39'],
+  'hf/config.json': [VOICE_MODEL + 'config.json', 44, 'df34b4f930b23447cd4dc410fabfb42eb3f24e803e6c3f97d618fb359380a36f'],
+  'hf/tokenizer.json': [VOICE_MODEL + 'tokenizer.json', 3497, '77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34'],
+  'hf/tokenizer_config.json': [VOICE_MODEL + 'tokenizer_config.json', 113, 'be1cb066d6ef6b074b3f15e6a6dd21ac88ff3cdaedf325f0aaed686c70f75d20'],
+  'hf/voices/af_bella.bin': [VOICE_MODEL + 'voices/af_bella.bin', 522240, 'f69d836209b78eb8c66e75e3cda491e26ea838a3674257e9d4e5703cbaf55c8b'],
+  'hf/voices/af_heart.bin': [VOICE_MODEL + 'voices/af_heart.bin', 522240, 'd583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b'],
+  'hf/voices/am_fenrir.bin': [VOICE_MODEL + 'voices/am_fenrir.bin', 522240, 'c27989f741f7ee34d273a39d8a595cc0837d35f5ced9a29b7cc162614616df43'],
+  'hf/voices/am_michael.bin': [VOICE_MODEL + 'voices/am_michael.bin', 522240, '1d1f21dd8da39c30705cd4c75d039d265e9bc4a2a93ed09bc9e1b1225eb95ba1'],
+  'hf/voices/bf_emma.bin': [VOICE_MODEL + 'voices/bf_emma.bin', 522240, '669fe0647f9dd04fcab92f1439a40eeb4c8b4ab1f82e4996fe3d918ce4a63b73'],
+  'hf/voices/bf_isabella.bin': [VOICE_MODEL + 'voices/bf_isabella.bin', 522240, '3754352c4aaa46d17f27654ab7518d65b62ad6163a0f55a5f4330c2da2c4e94f'],
+  'hf/voices/bm_fable.bin': [VOICE_MODEL + 'voices/bm_fable.bin', 522240, 'f889083196807b4adb15e9204252165f503b8d33d3982e681c52443c49d798f1'],
+  'hf/voices/bm_george.bin': [VOICE_MODEL + 'voices/bm_george.bin', 522240, 'c4b235a4c1f2cd3b939fed08b899ce9385638b763f7b73a59616c4fc9bd6c9bc'],
+  // full precision: the smaller versions are slower (q8) or overflow on some sentences (fp16)
+  'hf/onnx/model.onnx': [VOICE_MODEL + 'onnx/model.onnx', 325532232, '8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb']
+};
+const VOICE_TOTAL = Object.values(VOICE_FILES).reduce((s, f) => s + f[1], 0);
+const VOICE_ON = !/^(0|no|off|false)$/i.test(env('NATURAL_VOICE'));
+const haveVoice = (name) => { try { return fs.statSync(path.join(VOICE_DIR, name)).size === VOICE_FILES[name][1]; } catch (e) { return false; } };
+let voiceBusy = false, voiceDone = 0, voiceError = '';
+const voiceStatus = () => {
+  const left = Object.keys(VOICE_FILES).filter((n) => !haveVoice(n));
+  return { state: voiceBusy ? 'downloading' : !left.length ? 'ready' : voiceError ? 'error' : 'none', done: voiceBusy ? voiceDone : VOICE_TOTAL - left.reduce((s, n) => s + VOICE_FILES[n][1], 0), total: VOICE_TOTAL, error: voiceError };
+};
+async function downloadVoiceFile(name) {
+  const [address, size, sum] = VOICE_FILES[name], file = path.join(VOICE_DIR, name), tmp = file + '.part';
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const stop = new AbortController();
+  let timer = setTimeout(() => stop.abort(), 60000), n = 0;
+  const out = fs.createWriteStream(tmp), hash = crypto.createHash('sha256');
+  try {
+    const r = await fetch(env('VOICE_MIRROR') ? env('VOICE_MIRROR').replace(/\/+$/, '') + '/' + name : address, { signal: stop.signal });
+    if (!r.ok || !r.body) throw new Error('the download site answered ' + r.status);
+    for await (const c of r.body) {
+      clearTimeout(timer);
+      timer = setTimeout(() => stop.abort(), 60000);
+      n += c.length;
+      voiceDone += c.length;
+      if (n > size) throw new Error('a file was not what was expected');
+      hash.update(c);
+      if (!out.write(c)) await new Promise((res, rej) => { out.once('drain', res); out.once('error', rej); });
+    }
+    await new Promise((res, rej) => { out.once('error', rej); out.end(res); });
+    if (n !== size || hash.digest('hex') !== sum) throw new Error('a file was not what was expected');
+    fs.renameSync(tmp, file);
+  } catch (e) {
+    out.destroy();
+    fs.rmSync(tmp, { force: true });
+    voiceDone -= n;
+    throw e;
+  } finally { clearTimeout(timer); }
+}
+async function installVoice() {
+  if (voiceBusy || voiceStatus().state === 'ready') return;
+  voiceBusy = true; voiceError = '';
+  voiceDone = VOICE_TOTAL - Object.keys(VOICE_FILES).filter((n) => !haveVoice(n)).reduce((s, n) => s + VOICE_FILES[n][1], 0);
+  console.log('Downloading the natural voice (' + Math.round(VOICE_TOTAL / 1e6) + ' MB, once)');
+  try {
+    for (const name of Object.keys(VOICE_FILES)) if (!haveVoice(name)) await downloadVoiceFile(name);
+    console.log('The natural voice is ready.');
+  } catch (e) {
+    voiceError = e.name === 'AbortError' ? 'The download stopped. Check your internet connection.' : 'The download failed: ' + ((e.cause && e.cause.message) || e.message) + '.';
+    console.error('[voice] ' + voiceError);
+  }
+  voiceBusy = false;
+}
+function voiceApi(req, res, url) {
+  if (!VOICE_ON || !storeFor(req)) return send(res, 403, { error: 'The natural voice is only available on the computer running PTE Quest.' });
+  if (url === '/api/voice' && req.method === 'GET') return send(res, 200, voiceStatus());
+  if (url === '/api/voice/install' && req.method === 'POST') { installVoice(); return send(res, 200, voiceStatus()); }
+  const name = url.startsWith('/voice/') ? url.slice(7) : '';
+  if (req.method !== 'GET' || !Object.prototype.hasOwnProperty.call(VOICE_FILES, name) || !haveVoice(name)) return send(res, 404, { error: 'Not found.' });
+  res.writeHead(200, { 'content-type': TYPES[path.extname(name)] || 'application/octet-stream', 'content-length': VOICE_FILES[name][1], 'cache-control': 'no-cache', ...ISOLATED });
+  fs.createReadStream(path.join(VOICE_DIR, name)).on('error', () => res.destroy()).pipe(res);
+}
+
+// Lets the voice use several processor cores. 'credentialless' still allows the web fonts and AI requests.
+const ISOLATED = { 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'credentialless', 'cross-origin-resource-policy': 'same-origin', 'x-content-type-options': 'nosniff' };
+
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.ogg': 'audio/ogg',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
@@ -145,7 +249,7 @@ const TYPES = {
 };
 
 const send = (res, code, body, type = 'application/json; charset=utf-8') => {
-  res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+  res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', ...ISOLATED });
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 };
 
@@ -193,19 +297,24 @@ function serveStatic(req, res) {
   if (p.endsWith('/')) p += 'index.html';
   const file = path.normalize(path.join(ROOT, p));
   if (!file.startsWith(ROOT + path.sep)) return send(res, 403, 'Forbidden', 'text/plain');
-  fs.readFile(file, (err, data) => {
+  const reply = (err, data) => {
     if (err) return send(res, 404, 'Not found', 'text/plain');
     send(res, 200, data, TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream');
-  });
+  };
+  if (!sea) return fs.readFile(file, reply);
+  let data;
+  try { data = Buffer.from(sea.getRawAsset('public/' + path.relative(ROOT, file).split(path.sep).join('/'))); } catch (e) { return reply(e); }
+  reply(null, data);
 }
 
 const server = http.createServer(async (req, res) => {
   const url = req.url.split('?')[0];
   if (url === '/api/health' && req.method === 'GET') {
     const mine = storeFor(req);
-    return send(res, 200, { ok: true, key: !!API_KEY, provider: PROVIDER, model: MODEL, store: mine, ...(mine ? { dir: DATA_DIR } : {}) });
+    return send(res, 200, { ok: true, key: !!API_KEY, provider: PROVIDER, model: MODEL, store: mine, ...(mine ? { dir: DATA_DIR } : {}), voice: mine && VOICE_ON ? voiceStatus() : null });
   }
   if (url.startsWith('/api/db/')) return store(req, res, url);
+  if (url.startsWith('/api/voice') || url.startsWith('/voice/')) return voiceApi(req, res, url);
   if (url === '/api/ai') {
     if (req.method !== 'POST') return send(res, 405, { error: 'Use POST.' });
     if (!sameOrigin(req)) return send(res, 403, { error: 'Requests from other websites are not allowed.' });
@@ -223,10 +332,28 @@ function openBrowser(url) {
   spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => { /* no browser: the address is printed */ }).unref();
 }
 
-server.listen(PORT, HOST, () => {
+let port = PORT;
+async function isPteQuest(p) {
+  try {
+    const j = await (await fetch('http://127.0.0.1:' + p + '/api/health', { signal: AbortSignal.timeout(2000) })).json();
+    return !!(j.ok && 'key' in j && 'model' in j);
+  } catch (e) { return false; }
+}
+server.on('error', async (e) => {
+  if (e.code !== 'EADDRINUSE') return stop('PTE Quest could not start: ' + e.message, 1);
+  if (await isPteQuest(port)) {
+    console.log('PTE Quest is already running at http://localhost:' + port);
+    openBrowser('http://localhost:' + port);
+    return setTimeout(() => process.exit(0), 2500);
+  }
+  if (env('PORT') || port >= PORT + 10) return stop('Port ' + port + ' is being used by another program. Close it, or set another PORT in .env.', 1);
+  console.log('Port ' + port + ' is being used by another program, so trying ' + (port + 1) + '. Your browser keeps keys separately for each port.');
+  server.listen(++port, HOST);
+});
+server.on('listening', () => {
   // Always the same address, because the browser keeps keys and progress separately for each one.
   const local = ['0.0.0.0', '127.0.0.1', 'localhost'].includes(HOST);
-  const where = 'http://' + (local ? 'localhost' : HOST) + ':' + PORT;
+  const where = 'http://' + (local ? 'localhost' : HOST) + ':' + port;
   console.log('PTE Quest is running at ' + where);
   if (ASKED && ASKED !== 'auto' && !CHOSEN) console.log('AI_PROVIDER=' + ASKED + ' is not recognised (use claude or gemini), so it was ignored.');
   if (API_KEY) console.log('AI: ' + PROVIDERS[PROVIDER].label + ' (' + (WRITE_MODEL === MODEL ? MODEL : MODEL + ' marks, ' + WRITE_MODEL + ' writes questions') + ')');
@@ -234,5 +361,7 @@ server.listen(PORT, HOST, () => {
   else console.log('No key in .env: the page will ask for a Claude or Gemini key when it opens.');
   console.log(storeError ? 'Progress will be kept in the browser, because ' + DATA_DIR + ' can\'t be used: ' + storeError : 'Progress is saved in ' + DATA_DIR);
   console.log('Use Chrome or Edge (speech recognition needs one of them). Press Ctrl+C to stop.');
+  if (sea) console.log('\nKeep this window open while you practise. Closing it stops PTE Quest.');
   if (local) openBrowser(where);
 });
+server.listen(port, HOST);
