@@ -653,7 +653,7 @@ Return only JSON with exactly these keys: {${keys.map(k=>'"'+k+'":0').join(',')}
    if(speak){traits.push(TR('Oral fluency',ofScore(r),5,['S']),TR('Pronunciation',r.typed?null:val('Pronunciation',5),5,['S'],true))}else{const f2=t==='swt'&&val('Complete sentence',1)===0?0:form;traits.splice(1,0,TR('Form',f2,FORMMAX[t],['W']));if(f2===0)j.feedback='Form is 0 because this is not one complete sentence with a main verb, so the whole response scores zero. '+(j.feedback||'')}
    const gc=traits.find(x=>x.n==='Content'),gf=traits.find(x=>x.n==='Form');const gnote=gc&&gc.s===0?'Content is 0, so every other trait is also 0 (Content is a gatekeeper, as in the real test). ':gf&&gf.s===0&&!/^Form is 0/.test(j.feedback||'')?'Form is 0, so every other trait is also 0. ':'';
    gate(traits,['Content','Form']);
-   return pack(traits,gnote+(r.typed&&speak?'Typed answer: fluency and pronunciation not measured. ':'')+(j.feedback||'')+(j.tip?' Tip: '+j.tip:''))}catch(e){if(e&&e.code==='not_granted')return {frac:null,traits:[],detail:'Not scored',fb:'Not scored: no working Claude or Gemini API key. Add your key (see the README), then retake this question.'};await sleep(4000)}}
+   return pack(traits,gnote+(r.typed&&speak?'Typed answer: fluency and pronunciation not measured. ':'')+(j.feedback||'')+(j.tip?' Tip: '+j.tip:''))}catch(e){if(e&&e.code==='not_granted')return {frac:null,traits:[],detail:'Not scored',fb:'Not scored: no working Claude or Gemini API key. Add or check it with the AI key button in the Practice library, then retake this question.'};await sleep(4000)}}
  return {frac:null,traits:[],detail:'Not scored',fb:'Scoring failed. Paste your results into the chat for marking.'}}
 async function finish(){clearInterval(secT);$('#sec').textContent='Results';$('#qn').textContent='';$('#tm').textContent='';$('#next').hidden=true;$('#note').textContent='';
  const app=$('#app');app.innerHTML=`<h1>Scoring your test…</h1><p class="ins" id="prog">Marking objective questions</p><div class="bar"><i id="pb"></i></div>`;
@@ -770,7 +770,7 @@ async function startGen(title,groups,main,kind,part){if(!S){alertBox('Writing ne
  let q=0;const worker=async()=>{while(q<jobs.length&&!denied&&tk===token){const j=jobs[q++];try{j.res=await genType(j.t,j.n)}catch(e){denied=true;j.res=[]}done++;if(tk===token)upd()}};
  await Promise.all([worker(),worker(),worker()]);
  if(tk!==token)return;
- if(denied){alertBox('No working Claude or Gemini API key was found, so new sets can\'t be written. Check the key in .env (see the README). The ready-made sets still work.');return}
+ if(denied){alertBox('No working Claude or Gemini API key was found, so new sets can\'t be written. Add or check it with the AI key button in the Practice library. The ready-made sets still work.');return}
  const items=[];groups.forEach((g,gi)=>{const got=jobs.filter(j=>j.gi===gi).flatMap(j=>j.res||[]);if(got.length)items.push(g.intro,...got)});
  if(!items.filter(x=>x.type!=='intro'&&x.type!=='pi').length){alertBox('Question generation failed. Try again in a minute, or use a ready-made set.');return}
  runItems(title,items,main,kind,part)}

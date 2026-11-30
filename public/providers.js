@@ -28,14 +28,14 @@
       defaultModel: 'claude-sonnet-5-5',
       baseUrl: 'https://api.anthropic.com',
       looksLike: (k) => /^sk-ant-/.test(k),
-      request: ({ key, model, baseUrl, prompt, maxTokens, browser }) => ({
+      headers: (key, browser) => ({
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        ...(browser ? { 'anthropic-dangerous-direct-browser-access': 'true' } : {})
+      }),
+      checkPath: '/v1/models?limit=1',
+      request: ({ model, baseUrl, prompt, maxTokens }) => ({
         url: baseUrl + '/v1/messages',
-        headers: {
-          'content-type': 'application/json',
-          'x-api-key': key,
-          'anthropic-version': '2023-06-01',
-          ...(browser ? { 'anthropic-dangerous-direct-browser-access': 'true' } : {})
-        },
         body: { model, max_tokens: maxTokens, messages: [{ role: 'user', content: prompt }] }
       }),
       read: (j) => ({
@@ -59,9 +59,10 @@
       defaultModel: 'gemini-3.8-flash',
       baseUrl: 'https://generativelanguage.googleapis.com',
       looksLike: (k) => /^(AIza|AQ\.)/.test(k),
-      request: ({ key, model, baseUrl, prompt, maxTokens, json }) => ({
+      headers: (key) => ({ 'x-goog-api-key': key }),
+      checkPath: '/v1beta/models?pageSize=1',
+      request: ({ model, baseUrl, prompt, maxTokens, json }) => ({
         url: baseUrl + '/v1beta/models/' + encodeURIComponent(model) + ':generateContent',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
         body: {
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
           // Gemini counts its thinking against this limit, so leave room on top of the answer.
@@ -113,11 +114,12 @@
   /* Ask one question. Returns { text, stop }, or throws { code, message }. */
   async function ask({ provider, key, model, baseUrl, prompt, maxTokens, json, browser }) {
     const p = PROVIDERS[provider];
-    const req = p.request({ key, model: model || p.defaultModel, baseUrl: baseUrl || p.baseUrl, prompt, maxTokens, json, browser });
+    const req = p.request({ model: model || p.defaultModel, baseUrl: baseUrl || p.baseUrl, prompt, maxTokens, json });
+    const headers = { 'content-type': 'application/json', ...p.headers(key, browser) };
     for (let attempt = 0; ; attempt++) {
       let r;
       try {
-        r = await fetch(req.url, { method: 'POST', headers: req.headers, body: JSON.stringify(req.body) });
+        r = await fetch(req.url, { method: 'POST', headers, body: JSON.stringify(req.body) });
       } catch (e) {
         throw { code: 'unavailable', message: 'Could not reach the ' + p.label + ' API: ' + e.message };
       }
@@ -135,5 +137,19 @@
     }
   }
 
-  return { PROVIDERS, ask, cleanKey, detect };
+  /* Check a key by listing models, which costs nothing. Throws { code, message } if it fails. */
+  async function checkKey({ provider, key, browser }) {
+    const p = PROVIDERS[provider];
+    let r;
+    try {
+      r = await fetch(p.baseUrl + p.checkPath, { headers: p.headers(key, browser), signal: AbortSignal.timeout(15000) });
+    } catch (e) {
+      throw { code: 'unavailable', message: 'Could not reach ' + p.company + '.' };
+    }
+    if (r.ok) return;
+    const err = p.error(r.status, await r.json().catch(() => ({})), r.headers);
+    throw { code: err.code, message: err.message };
+  }
+
+  return { PROVIDERS, ask, checkKey, cleanKey, detect };
 });

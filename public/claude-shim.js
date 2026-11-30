@@ -15,11 +15,12 @@
   'use strict';
   if (window.claude && window.claude.use) return;
 
-  const { PROVIDERS, ask, detect } = window.PQProviders;
+  const { PROVIDERS, ask, checkKey, detect } = window.PQProviders;
   // Claude keeps the storage names used before Gemini was added, so saved keys still work.
   const KEY_STORE = { claude: 'pte-api-key', gemini: 'pte-gemini-key' };
   const MODEL_STORE = { claude: 'pte-model', gemini: 'pte-gemini-model' };
   const PROVIDER_STORE = 'pte-provider';
+  const SKIP_STORE = 'pte-key-skipped';
   const getItem = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   const setItem = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } };
   const delItem = (k) => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } };
@@ -43,18 +44,21 @@
     return serverState;
   }
 
-  // One key prompt at a time; if it is cancelled, don't ask again for 5 minutes.
-  // Resolves to { provider, key }, or null if cancelled.
+  // Only one key window at a time: anything that needs it while it is open shares it.
   let keyPrompt = null, declinedAt = 0;
-  function askForKey() {
-    if (Date.now() - declinedAt < 300000) return Promise.resolve(null);
-    if (!keyPrompt) {
-      keyPrompt = showKeyDialog().then((k) => { keyPrompt = null; if (!k) declinedAt = Date.now(); return k; });
-    }
+  function openKeyDialog(welcome) {
+    if (!keyPrompt) keyPrompt = showKeyDialog(welcome).then((k) => { keyPrompt = null; return k; });
     return keyPrompt;
   }
-  // Resolves to { provider, key } when saved, { provider, removed: true } when a saved key is removed, or null.
-  function showKeyDialog() {
+  // When an AI feature needs a key. If it is cancelled, don't ask again for 5 minutes.
+  async function askForKey() {
+    if (Date.now() - declinedAt < 300000) return null;
+    const k = await openKeyDialog();
+    if (!k) declinedAt = Date.now();
+    return k;
+  }
+  // Resolves to { provider, key, note } when saved, { provider, removed: true } when a saved key is removed, or null.
+  function showKeyDialog(welcome) {
     return new Promise((resolve) => {
       const wrap = document.createElement('div');
       wrap.setAttribute('role', 'dialog');
@@ -63,24 +67,26 @@
       wrap.style.cssText = 'position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:9999;padding:16px;font:16px/1.5 system-ui,sans-serif';
       wrap.innerHTML =
         '<form style="background:#fff;color:#1e1b3a;max-width:460px;width:100%;padding:22px;border-radius:14px;border:3px solid #1e1b3a">' +
-        '<h2 id="pq-key-title" style="margin:0 0 8px;font-size:20px">Add your AI key</h2>' +
-        '<p style="margin:0 0 12px;color:#4f4b6e">AI questions and marking use your own Claude or Gemini API key. You only need one. It is saved only in this browser. ' +
-        'For a safer setup, run the included server with the key in a .env file instead (see the README).</p>' +
-        '<fieldset style="border:0;padding:0;margin:0 0 12px;display:flex;gap:18px;flex-wrap:wrap"><legend style="padding:0;margin-bottom:4px">Which service is your key from?</legend>' +
+        '<h2 id="pq-key-title" style="margin:0 0 8px;font-size:20px">' + (welcome ? 'Welcome to PTE Quest' : 'Your AI key') + '</h2>' +
+        '<p style="margin:0 0 12px;color:#4f4b6e">Paste your own Claude or Gemini API key so the app can write questions and mark your answers. You only need one. ' +
+        'It is saved in this browser only, so use a computer you trust.</p>' +
+        '<fieldset style="border:0;padding:0;margin:0 0 12px;display:flex;gap:18px;flex-wrap:wrap"><legend style="padding:0;margin-bottom:4px">Which key do you have?</legend>' +
         Object.keys(PROVIDERS).map((id) => '<label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="radio" name="pq-provider" value="' + id + '" style="width:auto;margin:0"> ' +
           PROVIDERS[id].label + ' (' + PROVIDERS[id].company + ')</label>').join('') + '</fieldset>' +
         '<input type="password" data-pq-key autocomplete="off" aria-label="API key" style="width:100%;box-sizing:border-box;font:16px monospace;padding:10px;border:2px solid #1e1b3a;border-radius:8px">' +
         '<p style="margin:8px 0 0;font-size:14px;color:#4f4b6e"><a data-pq-link target="_blank" rel="noopener" style="color:#1e1b3a"></a> <span data-pq-msg role="status"></span></p>' +
         '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">' +
         '<button type="button" data-pq-rm style="margin-right:auto;padding:8px 16px;border-radius:8px;border:2px solid #1e1b3a;background:#fff;color:#b3261e;cursor:pointer">Remove saved key</button>' +
-        '<button type="button" data-pq-x style="padding:8px 16px;border-radius:8px;border:2px solid #1e1b3a;background:#fff;color:#1e1b3a;cursor:pointer">Cancel</button>' +
+        '<button type="button" data-pq-x style="padding:8px 16px;border-radius:8px;border:2px solid #1e1b3a;background:#fff;color:#1e1b3a;cursor:pointer">' + (welcome ? 'Skip for now' : 'Cancel') + '</button>' +
         '<button type="submit" style="padding:8px 16px;border-radius:8px;border:2px solid #1e1b3a;background:#2bb655;color:#fff;cursor:pointer">Save key</button></div></form>';
       document.body.appendChild(wrap);
       const $ = (s) => wrap.querySelector(s);
-      const input = $('[data-pq-key]'), link = $('[data-pq-link]'), msg = $('[data-pq-msg]'), rm = $('[data-pq-rm]');
+      const input = $('[data-pq-key]'), link = $('[data-pq-link]'), msg = $('[data-pq-msg]'), rm = $('[data-pq-rm]'), save = $('[type=submit]');
+      const say = (text, bad) => { msg.textContent = text; msg.style.color = bad ? '#b3261e' : ''; };
+      let closed = false;
       const radios = [...wrap.querySelectorAll('input[name="pq-provider"]')];
       const chosen = () => radios.find((r) => r.checked).value;
-      const close = (v) => { wrap.remove(); resolve(v); };
+      const close = (v) => { if (closed) return; closed = true; wrap.remove(); resolve(v); };
       function choose(id) {
         radios.forEach((r) => { r.checked = r.value === id; });
         const p = PROVIDERS[id], saved = !!getItem(KEY_STORE[id]);
@@ -89,7 +95,7 @@
         link.href = p.keyUrl;
         link.textContent = 'Get a ' + p.label + ' key';
         rm.style.display = saved ? '' : 'none';
-        msg.textContent = '';
+        say('');
       }
       choose(savedProvider());
       input.focus();
@@ -97,7 +103,7 @@
       // A pasted key that clearly belongs to the other service switches the choice.
       input.oninput = () => {
         const id = detect(input.value.trim());
-        if (id && id !== chosen()) { choose(id); msg.textContent = 'That looks like a ' + PROVIDERS[id].label + ' key, so ' + PROVIDERS[id].label + ' is selected.'; }
+        if (id && id !== chosen()) { choose(id); say('That looks like a ' + PROVIDERS[id].label + ' key, so ' + PROVIDERS[id].label + ' is selected.'); }
       };
       $('[data-pq-x]').onclick = () => close(null);
       rm.onclick = () => {
@@ -107,13 +113,34 @@
         close({ provider, removed: true });
       };
       wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(null); });
-      $('form').onsubmit = (e) => {
+      $('form').onsubmit = async (e) => {
         e.preventDefault();
         const provider = chosen(), key = input.value.trim() || getItem(KEY_STORE[provider]);
-        if (!key) return;
+        if (!key || save.disabled) return;
+        const p = PROVIDERS[provider];
+        if (!/^[!-~]+$/.test(key)) { say('That doesn\'t look like a key. Copy it again and paste only the key.', true); return; }
+        const fields = [input, save, rm, ...radios];
+        fields.forEach((f) => { f.disabled = true; });
+        save.textContent = 'Checking\u2026';
+        say('');
+        let note = 'Saved. AI questions and marking will use ' + p.label + '.';
+        try {
+          await checkKey({ provider, key, browser: true });
+        } catch (err) {
+          if (err.code === 'bad_key') {
+            fields.forEach((f) => { f.disabled = false; });
+            save.textContent = 'Save key';
+            say(p.company + ' didn\'t accept this key. Check that you copied all of it and chose the right service.', true);
+            input.focus();
+            return;
+          }
+          // Offline, busy or restricted: that doesn't prove the key is wrong, so keep it and say so.
+          note = 'Saved, but the key couldn\'t be checked: ' + err.message;
+        }
+        if (closed) return;
         setItem(KEY_STORE[provider], key);
         setItem(PROVIDER_STORE, provider);
-        close({ provider, key });
+        close({ provider, key, note });
       };
     });
   }
@@ -334,14 +361,23 @@
   async function keySettings() {
     const onServer = await hasServer();
     if (onServer) {
-      showNote('The server already has a ' + PROVIDERS[onServer].label + ' API key (from its .env file), so you don\'t need to add one here.');
+      showNote('The server already has a ' + PROVIDERS[onServer].label + ' API key (from its .env file), so you don\'t need to add one here. To change it, edit .env and restart.');
       return;
     }
     declinedAt = 0;
-    const k = await showKeyDialog();
-    if (!k) return;
-    const label = PROVIDERS[k.provider].label;
-    showNote(k.removed ? 'Your ' + label + ' key was removed from this browser.' : 'Saved. AI questions and marking will use ' + label + '.');
+    const k = await openKeyDialog();
+    if (k) showNote(k.removed ? 'Your ' + PROVIDERS[k.provider].label + ' key was removed from this browser.' : k.note);
+  }
+  // When the page opens without a key, ask for one straight away. Skipping lasts until the tab is closed.
+  async function welcome() {
+    if (await hasServer() || getItem(KEY_STORE[savedProvider()])) return;
+    try { if (sessionStorage.getItem(SKIP_STORE)) return; } catch (e) { /* ignore */ }
+    const k = await openKeyDialog(true);
+    if (k) showNote(k.note);
+    else {
+      try { sessionStorage.setItem(SKIP_STORE, '1'); } catch (e) { /* ignore */ }
+      showNote('You can add a key any time with the AI key button in the Practice library.');
+    }
   }
   function showNote(msg) {
     const n = document.createElement('div');
@@ -355,4 +391,5 @@
   // autoMic: unlike the claude.ai artifact sandbox, a normal page can start speech
   // recognition without a key press, so the mic opens on its own at the beep.
   window.claude = { use: async (name) => caps[name] || null, autoMic: !!caps.dictation, standalone: true, keySettings };
+  welcome();
 })();

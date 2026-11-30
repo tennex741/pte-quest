@@ -19,10 +19,26 @@ Everything runs on your own computer. The only thing you need to add is an API k
 ```bash
 git clone https://github.com/tennex741/pte-quest.git
 cd pte-quest
+npm start
+```
+
+The app opens in your browser at **http://localhost:3000**. Use Chrome or Edge: if another browser opens, copy that address into one of them.
+
+A small window asks for your API key. Choose **Claude** or **Gemini**, paste your key and press **Save key**. The app checks the key with a free request and you're ready to practise. Allow the microphone when the browser asks.
+
+There is nothing to install with npm: the server has no dependencies. You can skip the key and still use the ready-made tests, but answers that need AI marking won't be scored.
+
+## Two ways to add your key
+
+**1. In the window that opens (easiest).** The key is saved in that browser's local storage and sent straight to Anthropic or Google from the page. Only do this on a device you trust, since anyone using that browser profile can read the key. Use **AI key** in the Practice library to change it, remove it or switch service. This also works if you host only the `public/` folder somewhere static (GitHub Pages, Netlify and similar).
+
+**2. In `.env`.** The server forwards AI requests to Claude or Gemini, so your key never reaches the browser and the window doesn't appear. Copy the template:
+
+```bash
 cp .env.example .env        # on Windows: copy .env.example .env
 ```
 
-Open `.env` in a text editor and paste your key on **one** of these lines:
+Then paste your key on **one** of these lines and restart the app:
 
 ```
 ANTHROPIC_API_KEY=
@@ -30,20 +46,6 @@ GEMINI_API_KEY=
 ```
 
 The app uses whichever key is there. If you fill in both, it uses Claude unless you also set `AI_PROVIDER=gemini`.
-
-Then start the app:
-
-```bash
-npm start
-```
-
-Open **http://localhost:3000** in Chrome or Edge. Allow the microphone when the browser asks. There is nothing to install with npm: the server has no dependencies.
-
-## Two ways to add your key
-
-**1. In `.env` (recommended).** The server forwards AI requests to Claude or Gemini, so your key never reaches the browser. Use this when you run the app on your own machine.
-
-**2. In the browser.** If the server has no key, or you host only the `public/` folder somewhere static (GitHub Pages, Netlify and similar), the page asks for a Claude or Gemini key the first time it needs one. The key is saved in that browser's local storage and sent straight to Anthropic or Google from the page. Use **AI key** in the Practice library to change it, remove it or switch service. Only do this on a device you trust, since anyone using that browser profile can read the key.
 
 ## What's inside
 
@@ -79,6 +81,7 @@ Set these in `.env`:
 | `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model used for writing questions and marking. `gemini-3.5-flash-lite` is cheaper |
 | `PORT` | `3000` | Port the app runs on |
 | `HOST` | `127.0.0.1` | Address the server listens on. Keep the default unless you know you need another |
+| `OPEN_BROWSER` | `yes` | Set to `no` to stop the app opening your browser when it starts |
 | `RATE_LIMIT_PER_MIN` | `60` | Maximum AI requests per minute, to protect your bill |
 | `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Change only if you route Claude calls through a proxy |
 | `GEMINI_BASE_URL` | `https://generativelanguage.googleapis.com` | Change only if you route Gemini calls through a proxy |

@@ -8,6 +8,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { spawn } = require('child_process');
 const { PROVIDERS, ask, cleanKey } = require('./public/providers.js');
 
 // Load .env (KEY=value lines) without any package.
@@ -118,12 +119,23 @@ const server = http.createServer(async (req, res) => {
   serveStatic(req, res);
 });
 
+// Open the app in the default browser when started from a terminal (OPEN_BROWSER=no turns this off).
+function openBrowser(url) {
+  if (!process.stdout.isTTY || /^(0|no|off|false)$/i.test(env('OPEN_BROWSER'))) return;
+  const [cmd, args] = process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
+    : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+  spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => { /* no browser: the address is printed */ }).unref();
+}
+
 server.listen(PORT, HOST, () => {
-  const where = 'http://' + (HOST === '0.0.0.0' ? 'localhost' : HOST) + ':' + PORT;
+  // Always the same address, because the browser keeps keys and progress separately for each one.
+  const local = ['0.0.0.0', '127.0.0.1', 'localhost'].includes(HOST);
+  const where = 'http://' + (local ? 'localhost' : HOST) + ':' + PORT;
   console.log('PTE Quest is running at ' + where);
   if (ASKED && ASKED !== 'auto' && !CHOSEN) console.log('AI_PROVIDER=' + ASKED + ' is not recognised (use claude or gemini), so it was ignored.');
   if (API_KEY) console.log('AI: ' + PROVIDERS[PROVIDER].label + ' (' + MODEL + ')');
-  else if (CHOSEN) console.log('AI_PROVIDER is ' + CHOSEN + ' but ' + SETTINGS[CHOSEN].keyName + ' is not set: AI features will ask for a key in the browser.');
-  else console.log('No ANTHROPIC_API_KEY or GEMINI_API_KEY found: AI features will ask for a key in the browser. See README.md.');
-  console.log('Open it in Chrome or Edge (speech recognition needs one of them). Press Ctrl+C to stop.');
+  else if (CHOSEN) console.log('AI_PROVIDER is ' + CHOSEN + ' but ' + SETTINGS[CHOSEN].keyName + ' is not set: the page will ask for a key when it opens.');
+  else console.log('No key in .env: the page will ask for a Claude or Gemini key when it opens.');
+  console.log('Use Chrome or Edge (speech recognition needs one of them). Press Ctrl+C to stop.');
+  if (local) openBrowser(where);
 });
