@@ -7,7 +7,7 @@
  *   sample     -> Claude or Gemini (through server.js, or directly with your own key)
  *   dictation  -> the browser's Web Speech API (SpeechRecognition; Chrome or Edge)
  *   tts        -> the browser's speechSynthesis voices
- *   db         -> localStorage (progress stays in this browser)
+ *   db         -> files on this computer (through server.js), or localStorage without it
  *
  * Load it after providers.js and before the page's own script. It does nothing if `window.claude` already exists.
  */
@@ -31,17 +31,20 @@
   };
 
   /* ---------------- AI (sample) ---------------- */
-  let serverState = null; // null = unknown, the provider's id = server with key, false = no usable server
-  async function hasServer() {
-    if (serverState !== null) return serverState;
+  let health = null; // what the server offers; {} when there is no server
+  const getHealth = () => health || (health = (async () => {
     try {
       const r = await fetch('api/health', { cache: 'no-store' });
       const j = await r.json();
-      serverState = r.ok && j.ok && j.key ? (PROVIDERS[j.provider] ? j.provider : 'claude') : false;
+      return r.ok && j.ok ? j : {};
     } catch (e) {
-      serverState = false;
+      return {};
     }
-    return serverState;
+  })());
+  // The provider's id when the server has a key, otherwise false.
+  async function hasServer() {
+    const h = await getHealth();
+    return h.key ? (PROVIDERS[h.provider] ? h.provider : 'claude') : false;
   }
 
   // Only one key window at a time: anything that needs it while it is open shares it.
@@ -331,33 +334,111 @@
     };
   }
 
-  /* ---------------- Storage (db) ---------------- */
-  function makeDB() {
-    const K = 'pte-db';
-    const load = () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch (e) { return {}; } };
-    const save = (s) => { try { localStorage.setItem(K, JSON.stringify(s)); } catch (e) { throw { code: 'quota_exceeded' }; } };
+  /* ---------------- Storage (db) ----------------
+   * When the page is opened through server.js on the same computer, everything is saved in files on
+   * that computer (see DATA_DIR in server.js), so it doesn't depend on one browser or its site data.
+   * Otherwise (static hosting, another device) it is saved in this browser.
+   * The browser copy is also the safety net: if the server has stopped, saves wait there and are
+   * moved to the files the next time the page loads with the server running.
+   */
+  const LOCAL_DB = 'pte-db', LOCAL_BACKUP = 'pte-db-backup';
+  const DOC = /^(attempts|plans|settings|details|drafts)\/[A-Za-z0-9_-]{1,64}$/;
+
+  const loadLocal = () => { try { return JSON.parse(localStorage.getItem(LOCAL_DB)) || {}; } catch (e) { return {}; } };
+  function saveLocal(s) {
+    for (;;) {
+      try { localStorage.setItem(LOCAL_DB, JSON.stringify(s)); return; } catch (e) {
+        // Browser storage is full: scores matter most, so give up the oldest saved answers first.
+        const old = Object.keys(s).filter((k) => /^details\//.test(k)).sort((a, b) => (s[a].ts || 0) - (s[b].ts || 0))[0];
+        if (!old) throw { code: 'quota_exceeded' };
+        delete s[old];
+      }
+    }
+  }
+  const copy = (v) => JSON.parse(JSON.stringify(v));
+  const localOps = {
+    get: async (p) => loadLocal()[p],
+    set: async (p, v) => { const s = loadLocal(); s[p] = copy(v); saveLocal(s); return { where: 'browser' }; },
+    del: async (p) => { const s = loadLocal(); if (p in s) { delete s[p]; saveLocal(s); } },
+    list: async (c) => {
+      const s = loadLocal(), out = {};
+      for (const k of Object.keys(s)) if (k.startsWith(c + '/')) out[k.slice(c.length + 1)] = s[k];
+      return out;
+    }
+  };
+
+  async function api(method, p, body) {
+    const r = await fetch('api/db/' + p, { method, cache: 'no-store', headers: body ? { 'content-type': 'application/json' } : {}, body, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw { code: 'unavailable', message: await r.text() };
+    return r.json();
+  }
+  // One write at a time, so an older save can never land on top of a newer one.
+  let chain = Promise.resolve();
+  const queue = (f) => { const p = chain.then(f); chain = p.catch(() => {}); return p; };
+  const deviceOps = {
+    get: async (p) => { const d = (await api('GET', p)).data; return d === null ? undefined : d; },
+    set: (p, v) => {
+      const body = JSON.stringify(v);
+      return queue(async () => {
+        try { await api('PUT', p, body); } catch (e) { return localOps.set(p, JSON.parse(body)); }
+        try { await localOps.del(p); } catch (e) { /* the file is saved, which is what matters */ }
+        return { where: 'device' };
+      });
+    },
+    del: (p) => queue(async () => { try { await localOps.del(p); } catch (e) { /* ignore */ } await api('DELETE', p); }),
+    list: async (c) => (await api('GET', c)).docs
+  };
+
+  // Move anything still held in this browser (older versions, or saves made while the server was
+  // stopped) into the files. Where both have a copy, the newer one is kept.
+  async function moveToDevice() {
+    const s = loadLocal(), paths = Object.keys(s).filter((p) => DOC.test(p)), done = [];
+    if (!paths.length) return;
+    if (!getItem(LOCAL_BACKUP)) setItem(LOCAL_BACKUP, JSON.stringify(s));
+    const at = (v) => (v && (v.mts || v.ts)) || 0;
+    try {
+      for (const p of paths) {
+        const there = (await api('GET', p)).data;
+        if (there === null || at(s[p]) > at(there)) await api('PUT', p, JSON.stringify(s[p]));
+        done.push(p);
+      }
+    } finally {
+      const now = loadLocal();
+      for (const p of done) if (JSON.stringify(now[p]) === JSON.stringify(s[p])) delete now[p];
+      saveLocal(now);
+    }
+  }
+
+  let dbReady = null;
+  const getDB = () => dbReady || (dbReady = (async () => {
+    const h = await getHealth();
+    if (!h.store) return makeDB(localOps);
+    try { await moveToDevice(); } catch (e) { /* what is left is tried again on the next load */ }
+    return makeDB(deviceOps);
+  })());
+
+  function makeDB(ops) {
     const snap = (id, v) => ({ id, exists: v !== undefined, data: () => v, metadata: { fromCache: false, hasPendingWrites: false } });
     const doc = (p) => ({
       id: p.split('/').pop(),
       path: p,
-      get: async () => snap(p.split('/').pop(), load()[p]),
-      set: async (d) => { const s = load(); s[p] = JSON.parse(JSON.stringify(d)); save(s); },
-      update: async (d) => { const s = load(); if (!s[p]) throw { code: 'invalid_argument' }; s[p] = { ...s[p], ...d }; save(s); },
-      delete: async () => { const s = load(); delete s[p]; save(s); }
+      get: async () => snap(p.split('/').pop(), await ops.get(p)),
+      set: async (d) => ops.set(p, d),
+      update: async (d) => { const v = await ops.get(p); if (!v) throw { code: 'invalid_argument' }; return ops.set(p, { ...v, ...d }); },
+      delete: async () => ops.del(p)
     });
     const collection = (c) => ({
       path: c,
       doc: (id) => doc(c + '/' + (id || 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7))),
       get: async () => {
-        const s = load(), depth = c.split('/').length + 1;
-        const docs = Object.keys(s).filter((k) => k.startsWith(c + '/') && k.split('/').length === depth).map((k) => snap(k.split('/').pop(), s[k]));
+        const all = await ops.list(c), docs = Object.keys(all).map((id) => snap(id, all[id]));
         return { docs, size: docs.length, empty: !docs.length };
       }
     });
     return { doc, collection };
   }
 
-  const caps = { sample, dictation: makeDictation(), tts: makeTTS(), db: makeDB() };
+  const caps = { sample, dictation: makeDictation(), tts: makeTTS() };
   async function keySettings() {
     const onServer = await hasServer();
     if (onServer) {
@@ -390,6 +471,12 @@
 
   // autoMic: unlike the claude.ai artifact sandbox, a normal page can start speech
   // recognition without a key press, so the mic opens on its own at the beep.
-  window.claude = { use: async (name) => caps[name] || null, autoMic: !!caps.dictation, standalone: true, keySettings };
+  window.claude = {
+    use: async (name) => (name === 'db' ? getDB() : caps[name] || null),
+    savedIn: async () => (await getHealth()).dir || '',
+    autoMic: !!caps.dictation,
+    standalone: true,
+    keySettings
+  };
   welcome();
 })();

@@ -7,6 +7,7 @@
 'use strict';
 const http = require('http');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { PROVIDERS, ask, cleanKey } = require('./public/providers.js');
@@ -41,6 +42,90 @@ const HOST = process.env.HOST || '127.0.0.1';
 const ROOT = path.join(__dirname, 'public');
 const MAX_TOKENS_CAP = 16000;
 const RATE_PER_MIN = Number(process.env.RATE_LIMIT_PER_MIN) || 60;
+
+/* ---------------- Saved progress ----------------
+ * One small JSON file per result, plan, setting and unfinished test, outside the app's folder so
+ * that updating or re-downloading PTE Quest keeps them. API keys are never stored here. */
+const DATA_DIR = path.resolve(__dirname, env('DATA_DIR') || path.join(os.homedir(), '.pte-quest'));
+const KINDS = ['attempts', 'details', 'plans', 'settings', 'drafts'];
+let storeError = '';
+try {
+  for (const k of KINDS) fs.mkdirSync(path.join(DATA_DIR, k), { recursive: true, mode: 0o700 });
+  const probe = path.join(DATA_DIR, '.write-test');
+  fs.writeFileSync(probe, '');
+  fs.unlinkSync(probe);
+} catch (e) { storeError = e.message; }
+
+function readDoc(file) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {
+    if (e.code !== 'ENOENT') console.error('[data] could not read ' + file + ': ' + e.message);
+    return null;
+  }
+}
+// Write a new file, flush it to disk, then swap it in: a crash or power cut can't leave half a file.
+let writes = 0;
+function writeDoc(file, text) {
+  const tmp = file + '.' + process.pid + '-' + (++writes) + '.tmp';
+  const fd = fs.openSync(tmp, 'w', 0o600);
+  try { fs.writeFileSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  for (let i = 0; ; i++) {
+    try { fs.renameSync(tmp, file); return; } catch (e) {
+      // On Windows a virus scanner can hold the old file for a moment.
+      if (i >= 10 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) { fs.rmSync(tmp, { force: true }); throw e; }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30);
+    }
+  }
+}
+
+// Only PTE Quest's own pages may use the API, not other websites open in the same browser.
+function sameOrigin(req) {
+  const site = req.headers['sec-fetch-site'];
+  if (site) return site === 'same-origin' || site === 'none';
+  if (!req.headers.origin) return true;
+  try { return new URL(req.headers.origin).host === req.headers.host; } catch (e) { return false; }
+}
+// Files are only for the person at this computer. Anyone else (another device on the network, a
+// public site) keeps their progress in their own browser, so different people's scores never mix.
+function storeFor(req) {
+  const ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  const name = String(req.headers.host || '').replace(/:\d+$/, '');
+  return !storeError && (ip === '::1' || ip.startsWith('127.')) && !req.headers['x-forwarded-for'] &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(name) && sameOrigin(req);
+}
+
+async function store(req, res, url) {
+  if (!storeFor(req)) return send(res, 403, { error: 'Saved progress is only available on the computer running PTE Quest.' });
+  const m = url.match(/^\/api\/db\/([a-z]+)(?:\/([A-Za-z0-9_-]{1,64}))?$/);
+  if (!m || !KINDS.includes(m[1])) return send(res, 404, { error: 'Not found.' });
+  const dir = path.join(DATA_DIR, m[1]), file = m[2] && path.join(dir, m[2] + '.json');
+  try {
+    if (req.method === 'GET' && file) return send(res, 200, { data: readDoc(file) });
+    if (req.method === 'GET') {
+      const docs = {};
+      for (const f of fs.readdirSync(dir)) {
+        const id = (f.match(/^([A-Za-z0-9_-]{1,64})\.json$/) || [])[1];
+        const v = id && readDoc(path.join(dir, f));
+        if (v) docs[id] = v;
+      }
+      return send(res, 200, { docs });
+    }
+    if (req.method === 'PUT' && file) {
+      let text, v;
+      try { text = await readBody(req, 8e6); v = JSON.parse(text); } catch (e) { return send(res, 400, { error: 'Bad request body.' }); }
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return send(res, 400, { error: 'Expected an object.' });
+      writeDoc(file, text);
+      return send(res, 200, { ok: true });
+    }
+    if (req.method === 'DELETE' && file) {
+      fs.rmSync(file, { force: true });
+      return send(res, 200, { ok: true });
+    }
+    send(res, 405, { error: 'Method not allowed.' });
+  } catch (e) {
+    console.error('[data]', e.message);
+    send(res, 500, { error: 'Could not save to ' + DATA_DIR + ': ' + e.message });
+  }
+}
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -110,9 +195,14 @@ function serveStatic(req, res) {
 
 const server = http.createServer(async (req, res) => {
   const url = req.url.split('?')[0];
-  if (url === '/api/health' && req.method === 'GET') return send(res, 200, { ok: true, key: !!API_KEY, provider: PROVIDER, model: MODEL });
+  if (url === '/api/health' && req.method === 'GET') {
+    const mine = storeFor(req);
+    return send(res, 200, { ok: true, key: !!API_KEY, provider: PROVIDER, model: MODEL, store: mine, ...(mine ? { dir: DATA_DIR } : {}) });
+  }
+  if (url.startsWith('/api/db/')) return store(req, res, url);
   if (url === '/api/ai') {
     if (req.method !== 'POST') return send(res, 405, { error: 'Use POST.' });
+    if (!sameOrigin(req)) return send(res, 403, { error: 'Requests from other websites are not allowed.' });
     return askAI(req, res);
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
@@ -136,6 +226,7 @@ server.listen(PORT, HOST, () => {
   if (API_KEY) console.log('AI: ' + PROVIDERS[PROVIDER].label + ' (' + MODEL + ')');
   else if (CHOSEN) console.log('AI_PROVIDER is ' + CHOSEN + ' but ' + SETTINGS[CHOSEN].keyName + ' is not set: the page will ask for a key when it opens.');
   else console.log('No key in .env: the page will ask for a Claude or Gemini key when it opens.');
+  console.log(storeError ? 'Progress will be kept in the browser, because ' + DATA_DIR + ' can\'t be used: ' + storeError : 'Progress is saved in ' + DATA_DIR);
   console.log('Use Chrome or Edge (speech recognition needs one of them). Press Ctrl+C to stop.');
   if (local) openBrowser(where);
 });
