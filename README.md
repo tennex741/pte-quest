@@ -1,8 +1,8 @@
 # PTE Quest
 
-A practice app for the PTE Academic test. It runs full mock tests, part tests and single-question-type drills that follow the real test's question counts, timings and recorder behaviour, and it marks your answers with Claude or Gemini using Pearson's trait-based scoring. Outside the test screens it works like a game: XP, levels, a daily streak and daily quests, plus a goal chart and a study plan that start from your first mock.
+A practice app for the PTE Academic test. It runs full mock tests, part tests and single-question-type drills that follow the real test's question counts, timings and recorder behaviour, and it marks your answers with Claude or Gemini using the traits and skills in Pearson's 2026 PTE Academic Score Guide. After every test it checks its own marking and learns from mistakes. Outside the test screens it works like a game: XP, levels, a daily streak and daily quests, plus a goal chart and a study plan that start from your first mock.
 
-Everything runs on your own computer. The only thing you need to add is an API key, either Claude (Anthropic) or Gemini (Google).
+Everything runs on your own computer, and all your results are saved there. The only thing you need to add is an API key, either Claude (Anthropic) or Gemini (Google).
 
 ![Practice library](docs/library.png)
 
@@ -58,15 +58,37 @@ The app uses whichever key is there. If you fill in both, it uses Claude unless 
 - A difficulty switch for AI-written questions: real exam level (default) or slightly harder.
 
 **Scoring**
-- Each question earns trait points (Content, Form, Grammar, Vocabulary, Oral fluency, Pronunciation and so on), and each trait counts towards specific skills, following Pearson's published scoring guide. A zero for Content or Form zeroes the whole answer, as in the real test.
+- Each question earns trait points (Content, Form, Grammar, Vocabulary, Oral fluency, Pronunciation and so on), with the maximum points, word limits and band levels in Pearson's [PTE Academic Test Taker Score Guide](https://www.pearsonpte.com/content/dam/ELL/pte/pearsonpte/pdfs/pte-academic-pdfs/PTE-Academic-Test-Taker-Score-Guide.pdf) (2026 edition). A zero for Content or Form zeroes the whole answer, as in the real test.
+- Each question type counts towards the skills that guide lists. For example, Read Aloud counts for Speaking only, and Fill in the Blanks (Dropdown) for Reading only. Results saved by earlier versions are worked out again the same way.
 - Read Aloud, Repeat Sentence, Answer Short Question, Write From Dictation, the listening and reading tasks are marked in the browser.
-- Describe Image, Re-tell Lecture, Summarize Group Discussion, Respond to a Situation, Summarize Written Text, Write Essay and Summarize Spoken Text are marked by Claude or Gemini against the official band descriptors.
+- Describe Image, Re-tell Lecture, Summarize Group Discussion, Respond to a Situation, Summarize Written Text, Write Essay and Summarize Spoken Text are marked by Claude or Gemini against those bands, summarised in our own words.
+- **Second check:** after every test, sectional test or drill, the results go back to the AI. It looks again at every mark it gave, and at the answer keys of multiple-choice and short-answer questions you got wrong, and corrects mistakes in either direction. The old mark and the reason are kept with the answer. This mirrors Pearson, which double-marks Content on the same seven question types.
+- **Learning:** when the second check finds a wrong mark, it writes a short note on how to apply that band, and the marker gets the note next time. Notes never outrank Pearson's bands, and notes that would simply make marking kinder or harsher are refused. See or clear them in Score insights. The AI model itself isn't retrained.
+- Answers the AI couldn't mark are saved, left out of your scores rather than counted as zero, and can be marked later with **Mark now** in My plan.
 - Results show per-skill estimates on the 10–90 scale with feedback and a tip for each answer.
 
 **Progress**
 - My plan: your target (Superior, Proficient or Competent English, or set your own exam date), a goal chart against your first full mock, daily practice goals and quests.
 - Score insights: which question types carry the most marks in each skill, and where to focus first.
-- Progress is saved in the browser you use (local storage). Clearing site data or using private browsing removes it.
+- Closed the page in the middle of a test? My plan shows it under **Unfinished test**, with your answers and the clock as you left them.
+
+## Your data
+
+Everything you do is saved as files on your own computer, in a `.pte-quest` folder in your home folder (for example `C:\Users\you\.pte-quest`). My plan shows the exact place.
+
+| Folder | What is in it |
+|---|---|
+| `attempts` | The score of every test and drill |
+| `details` | The questions, your answers, marks, feedback and any corrections |
+| `drafts` | Unfinished tests |
+| `plans` | Your daily quests |
+| `settings` | Goal, exam date, difficulty, recent topics and the AI's marking notes |
+
+- It doesn't depend on one browser, and it survives restarting, clearing site data and updating or re-downloading the app.
+- To back up or move to another computer, copy that folder. To start again, delete it and clear this site's data in your browser. To keep it somewhere else, or to give each person on a shared computer their own, set `DATA_DIR`.
+- Your API key is never saved in these files. Your answers leave your computer only to be marked by Claude or Gemini.
+- Progress an earlier version kept in your browser is moved over the first time you open the page. If you used `http://127.0.0.1:3000` before, open that address once.
+- If the app is stopped while you practise, results wait in the browser and are moved over next time. On static hosting, or from another device, progress is kept in that browser instead.
 
 ## Settings
 
@@ -78,9 +100,11 @@ Set these in `.env`:
 | `GEMINI_API_KEY` | none | Your Gemini (Google) API key |
 | `AI_PROVIDER` | whichever key is set | `claude` or `gemini`. Only needed when both keys are set; Claude is used if you leave it out |
 | `CLAUDE_MODEL` | `claude-sonnet-5-5` | Claude model used for writing questions and marking. `claude-haiku-5-5` is cheaper; `claude-opus-5-5` is the most capable |
-| `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model used for writing questions and marking. `gemini-3.5-flash-lite` is cheaper |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model used for marking. If you set it, it is used for everything |
+| `GEMINI_WRITE_MODEL` | `gemini-3.5-flash-lite` | Gemini model used for writing questions |
 | `PORT` | `3000` | Port the app runs on |
 | `HOST` | `127.0.0.1` | Address the server listens on. Keep the default unless you know you need another |
+| `DATA_DIR` | `.pte-quest` in your home folder | Where results are saved |
 | `OPEN_BROWSER` | `yes` | Set to `no` to stop the app opening your browser when it starts |
 | `RATE_LIMIT_PER_MIN` | `60` | Maximum AI requests per minute, to protect your bill |
 | `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Change only if you route Claude calls through a proxy |
@@ -90,23 +114,30 @@ Speech recognition uses Australian English by default. To change it, open the br
 
 ## API usage
 
-Every AI-written question type is one request, and every answer the AI marks is one request. An AI-written full mock uses about 22 requests to write and about 15 to mark. Ready-made tests only use marking requests, and ready-made drills of browser-marked types use none. You can check what you spend in the Anthropic Console or Google AI Studio.
+| | Gemini | Claude |
+|---|---|---|
+| Write a full AI mock | about 10 requests | about 22 |
+| Mark a full mock | about 5 | about 15 |
+| Second check of a full mock | about 4 | about 6 |
 
-On Gemini's free plan, Google limits how many requests you can make and uses what you send, including your answers, to improve its products ([pricing and data use](https://aistudio.google.com/docs/pricing)). If the app hits a per-minute limit it waits and tries again, so a full mock can take longer to write. If some question types are missing, wait a while or use a ready-made mock.
+Ready-made tests only use marking and checking requests. A drill of a browser-marked type uses one request at most, to check answer keys, and none if you get everything right. You can check what you spend in the Anthropic Console or Google AI Studio.
+
+On Gemini's free plan, Google limits how many requests you can make and uses what you send, including your answers, to improve its products ([pricing and data use](https://aistudio.google.com/docs/pricing)). To stay inside those limits the app puts several question types in one request, writes with the faster Flash-Lite model, marks with Flash, and uses the other model when one reaches its limit. Your own limits are shown in [Google AI Studio](https://aistudio.google.com/rate-limit), and daily limits reset at midnight Pacific time.
 
 Scores from Claude and Gemini can differ a little. Stay with one to compare your results over time.
 
 ## Good to know
 
-- Scores are estimates to guide practice. They are not official PTE scores, and Pearson's own pronunciation and fluency engine can't be reproduced exactly: the app estimates those traits from the speech transcript.
+- Scores are estimates to guide practice. They are not official PTE scores. Pearson doesn't publish how trait points become a score from 10 to 90, the overall score here is the average of the skills (Pearson says its own is not an average), and Pearson's own pronunciation and fluency engine can't be reproduced exactly: the app estimates those traits from the speech transcript.
 - Speech recognition in Chrome and Edge sends your audio to the browser maker's speech service to turn it into text.
 - Voices come from your computer's text-to-speech voices, so they will sound different from the real test. If no voice is available, the page offers the transcript instead.
+- Other websites open in your browser cannot use the app's server, your key in `.env` or your saved results.
 - Speech recognition only works on `localhost` or over HTTPS. If you run the server for other devices on your network (`HOST=0.0.0.0`), anyone on that network can use your API key, and their browsers will need HTTPS for the microphone.
 
 ## Project layout
 
 ```
-server.js              Static file server + /api/ai proxy (no dependencies)
+server.js              Static file server, /api/ai proxy and saved results (no dependencies)
 public/index.html      The app
 public/bank.js         Ready-made questions for the ready-made mocks and drills
 public/providers.js    How to call Claude and Gemini (used by the server and the page)

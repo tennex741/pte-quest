@@ -148,12 +148,12 @@
     });
   }
 
-  async function callAI(prompt, maxTokens, json) {
+  async function callAI(prompt, maxTokens, json, task) {
     if (await hasServer()) {
       const r = await fetch('api/ai', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ prompt, maxTokens, json: !!json })
+        body: JSON.stringify({ prompt, maxTokens, json: !!json, task })
       });
       if (r.status === 401 || r.status === 403) throw { code: 'not_granted', message: await r.text() };
       if (r.status === 429) throw { code: 'rate_limited', message: 'Too many requests. Wait a minute and try again.' };
@@ -167,7 +167,8 @@
       provider = got.provider; key = got.key;
     }
     try {
-      return (await ask({ provider, key, model: getItem(MODEL_STORE[provider]), prompt, maxTokens, json, browser: true })).text;
+      const own = (provider === 'gemini' && task === 'write' && getItem('pte-gemini-write-model')) || getItem(MODEL_STORE[provider]);
+      return (await ask({ provider, key, models: own ? [own] : null, task, prompt, maxTokens, json, browser: true })).text;
     } catch (e) {
       // Forget a rejected key, unless it has been replaced since this request started.
       if (e.code === 'bad_key' && getItem(KEY_STORE[provider]) === key) delItem(KEY_STORE[provider]);
@@ -191,8 +192,9 @@
     return { text, truncated: false };
   };
   sample.json = async (input, opts = {}) =>
-    parseJSON(await callAI(asText(input) + '\n\nRespond with the JSON only, with no other text before or after it.', opts.maxTokens || 8000, true));
-  sample.limits = async () => ({ images: false });
+    parseJSON(await callAI(asText(input) + '\n\nRespond with the JSON only, with no other text before or after it.', opts.maxTokens || 8000, true, opts.task));
+  // batch: put several questions or answers in one request (Gemini's free plan limits how many requests you get)
+  sample.limits = async () => ({ images: false, batch: ((await hasServer()) || savedProvider()) === 'gemini' });
 
   /* ---------------- Speech recognition (dictation) ---------------- */
   function makeDictation() {

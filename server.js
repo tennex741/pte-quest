@@ -26,7 +26,7 @@ if (fs.existsSync(envFile)) {
 const env = (name) => (process.env[name] || '').trim();
 const SETTINGS = {
   claude: { keyName: 'ANTHROPIC_API_KEY', model: env('CLAUDE_MODEL'), baseUrl: env('ANTHROPIC_BASE_URL') },
-  gemini: { keyName: 'GEMINI_API_KEY', model: env('GEMINI_MODEL'), baseUrl: env('GEMINI_BASE_URL') }
+  gemini: { keyName: 'GEMINI_API_KEY', model: env('GEMINI_MODEL'), write: env('GEMINI_WRITE_MODEL'), baseUrl: env('GEMINI_BASE_URL') }
 };
 for (const s of Object.values(SETTINGS)) s.key = cleanKey(process.env[s.keyName]);
 
@@ -36,6 +36,12 @@ const CHOSEN = SETTINGS[ASKED] ? ASKED : '';
 const PROVIDER = CHOSEN || (!SETTINGS.claude.key && SETTINGS.gemini.key ? 'gemini' : 'claude');
 const API_KEY = SETTINGS[PROVIDER].key;
 const MODEL = SETTINGS[PROVIDER].model || PROVIDERS[PROVIDER].defaultModel;
+const WRITE_MODEL = SETTINGS[PROVIDER].write || SETTINGS[PROVIDER].model || PROVIDERS[PROVIDER].models.write[0];
+// Models set in .env are used as they are; otherwise the provider's own list is tried in order.
+const modelsFor = (task) => {
+  const s = SETTINGS[PROVIDER], m = task === 'write' ? s.write || s.model : s.model;
+  return m ? [m] : null;
+};
 const BASE_URL = (SETTINGS[PROVIDER].baseUrl || PROVIDERS[PROVIDER].baseUrl).replace(/\/+$/, '');
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -173,7 +179,7 @@ async function askAI(req, res) {
   if (!prompt.trim()) return send(res, 400, { error: 'Missing prompt.' });
   const maxTokens = Math.min(MAX_TOKENS_CAP, Math.max(256, Number(body.maxTokens) || 4096));
   try {
-    send(res, 200, await ask({ provider: PROVIDER, key: API_KEY, model: MODEL, baseUrl: BASE_URL, prompt, maxTokens, json: !!body.json }));
+    send(res, 200, await ask({ provider: PROVIDER, key: API_KEY, models: modelsFor(body.task), task: body.task, baseUrl: BASE_URL, prompt, maxTokens, json: !!body.json }));
   } catch (e) {
     console.error('[' + PROVIDER + ']', e.code || 'error', e.message);
     const status = { bad_key: 401, no_access: 403, rate_limited: 429 }[e.code] || 502;
@@ -223,7 +229,7 @@ server.listen(PORT, HOST, () => {
   const where = 'http://' + (local ? 'localhost' : HOST) + ':' + PORT;
   console.log('PTE Quest is running at ' + where);
   if (ASKED && ASKED !== 'auto' && !CHOSEN) console.log('AI_PROVIDER=' + ASKED + ' is not recognised (use claude or gemini), so it was ignored.');
-  if (API_KEY) console.log('AI: ' + PROVIDERS[PROVIDER].label + ' (' + MODEL + ')');
+  if (API_KEY) console.log('AI: ' + PROVIDERS[PROVIDER].label + ' (' + (WRITE_MODEL === MODEL ? MODEL : MODEL + ' marks, ' + WRITE_MODEL + ' writes questions') + ')');
   else if (CHOSEN) console.log('AI_PROVIDER is ' + CHOSEN + ' but ' + SETTINGS[CHOSEN].keyName + ' is not set: the page will ask for a key when it opens.');
   else console.log('No key in .env: the page will ask for a Claude or Gemini key when it opens.');
   console.log(storeError ? 'Progress will be kept in the browser, because ' + DATA_DIR + ' can\'t be used: ' + storeError : 'Progress is saved in ' + DATA_DIR);
