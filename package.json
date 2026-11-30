@@ -1,0 +1,14 @@
+{
+  "name": "pte-quest",
+  "version": "1.0.0",
+  "description": "PTE Academic practice app with exam-style mock tests, section drills and Claude-powered scoring",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "private": true
+}

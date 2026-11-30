@@ -1,0 +1,325 @@
+/*
+ * claude-shim.js
+ * PTE Quest was first built as a Claude artifact, where the page reaches Claude, speech
+ * recognition, text-to-speech and storage through `window.claude.use(name)`.
+ * This file provides the same four capabilities for a normal web page:
+ *
+ *   sample     -> the Claude Messages API (through server.js, or directly with your own key)
+ *   dictation  -> the browser's Web Speech API (SpeechRecognition; Chrome or Edge)
+ *   tts        -> the browser's speechSynthesis voices
+ *   db         -> localStorage (progress stays in this browser)
+ *
+ * Load it before the page's own script. It does nothing if `window.claude` already exists.
+ */
+(function () {
+  'use strict';
+  if (window.claude && window.claude.use) return;
+
+  const KEY_STORE = 'pte-api-key';
+  const MODEL_STORE = 'pte-model';
+  const DEFAULT_MODEL = 'claude-sonnet-5-5';
+
+  /* ---------------- Claude (sample) ---------------- */
+  let serverState = null; // null = unknown, true = server with key, false = no usable server
+  async function hasServer() {
+    if (serverState !== null) return serverState;
+    try {
+      const r = await fetch('api/health', { cache: 'no-store' });
+      const j = await r.json();
+      serverState = !!(r.ok && j.ok && j.key);
+    } catch (e) {
+      serverState = false;
+    }
+    return serverState;
+  }
+
+  // One key prompt at a time; if it is cancelled, don't ask again for 5 minutes.
+  let keyPrompt = null, declinedAt = 0;
+  function askForKey() {
+    if (Date.now() - declinedAt < 300000) return Promise.resolve(null);
+    if (!keyPrompt) {
+      keyPrompt = showKeyDialog().then((k) => { keyPrompt = null; if (!k) declinedAt = Date.now(); return k; });
+    }
+    return keyPrompt;
+  }
+  function showKeyDialog(hasKey) {
+    return new Promise((resolve) => {
+      const wrap = document.createElement('div');
+      wrap.setAttribute('role', 'dialog');
+      wrap.setAttribute('aria-modal', 'true');
+      wrap.style.cssText = 'position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:9999;padding:16px;font:16px/1.5 system-ui,sans-serif';
+      wrap.innerHTML =
+        '<form style="background:#fff;color:#1e1b3a;max-width:460px;width:100%;padding:22px;border-radius:14px;border:3px solid #1e1b3a">' +
+        '<h2 style="margin:0 0 8px;font-size:20px">Add your Claude API key</h2>' +
+        '<p style="margin:0 0 12px;color:#4f4b6e">AI questions and marking use your own Anthropic API key. It is saved only in this browser. ' +
+        'For a safer setup, run the included server with the key in a .env file instead (see the README).</p>' +
+        '<input type="password" autocomplete="off" placeholder="sk-ant-..." style="width:100%;font:16px monospace;padding:10px;border:2px solid #1e1b3a;border-radius:8px" required>' +
+        '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">' +
+        (hasKey ? '<button type="button" data-pq-rm style="margin-right:auto;padding:8px 16px;border-radius:8px;border:2px solid #1e1b3a;background:#fff;color:#b3261e;cursor:pointer">Remove saved key</button>' : '') +
+        '<button type="button" data-pq-x style="padding:8px 16px;border-radius:8px;border:2px solid #1e1b3a;background:#fff;color:#1e1b3a;cursor:pointer">Cancel</button>' +
+        '<button type="submit" style="padding:8px 16px;border-radius:8px;border:2px solid #1e1b3a;background:#2bb655;color:#fff;cursor:pointer">Save key</button></div></form>';
+      document.body.appendChild(wrap);
+      const input = wrap.querySelector('input');
+      input.focus();
+      wrap.querySelector('[data-pq-x]').onclick = () => { wrap.remove(); resolve(null); };
+      const rm = wrap.querySelector('[data-pq-rm]');
+      if (rm) rm.onclick = () => { wrap.remove(); resolve(''); };
+      wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') { wrap.remove(); resolve(null); } });
+      wrap.querySelector('form').onsubmit = (e) => {
+        e.preventDefault();
+        const k = input.value.trim();
+        if (!k) return;
+        try { localStorage.setItem(KEY_STORE, k); } catch (err) { /* storage blocked */ }
+        wrap.remove();
+        resolve(k);
+      };
+    });
+  }
+
+  async function callClaude(prompt, maxTokens) {
+    if (await hasServer()) {
+      const r = await fetch('api/claude', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ prompt, maxTokens })
+      });
+      if (r.status === 429) throw { code: 'rate_limited', message: 'Too many requests. Wait a minute and try again.' };
+      if (!r.ok) throw { code: 'unavailable', message: await r.text() };
+      return (await r.json()).text || '';
+    }
+    let key = null;
+    try { key = localStorage.getItem(KEY_STORE); } catch (e) { /* ignore */ }
+    if (!key) key = await askForKey();
+    if (!key) throw { code: 'not_granted', message: 'No Claude API key was provided.' };
+    let model = DEFAULT_MODEL;
+    try { model = localStorage.getItem(MODEL_STORE) || DEFAULT_MODEL; } catch (e) { /* ignore */ }
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({ model, max_tokens: maxTokens, messages: [{ role: 'user', content: prompt }] })
+    });
+    if (r.status === 401 || r.status === 403) {
+      try { localStorage.removeItem(KEY_STORE); } catch (e) { /* ignore */ }
+      throw { code: 'not_granted', message: 'The API key was rejected. Add a valid key and try again.' };
+    }
+    if (r.status === 429) throw { code: 'rate_limited', message: 'Rate limited by the API.' };
+    if (!r.ok) throw { code: 'unavailable', message: await r.text() };
+    const j = await r.json();
+    return (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+  }
+
+  function parseJSON(text) {
+    const t = String(text).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+    try { return JSON.parse(t); } catch (e) { /* fall through */ }
+    const a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { /* fall through */ } }
+    throw { code: 'unavailable', message: 'Claude did not return valid JSON.' };
+  }
+
+  const asText = (input) => (typeof input === 'string' ? input : (input || []).map((m) => m.content).join('\n\n'));
+  const sample = async (input, opts = {}) => {
+    const text = await callClaude(asText(input), opts.maxTokens || 4096);
+    if (opts.onText) { try { opts.onText({ text, delta: text }); } catch (e) { /* ignore */ } }
+    return { text, truncated: false };
+  };
+  sample.json = async (input, opts = {}) =>
+    parseJSON(await callClaude(asText(input) + '\n\nRespond with the JSON only, with no other text before or after it.', opts.maxTokens || 8000));
+  sample.limits = async () => ({ images: false });
+
+  /* ---------------- Speech recognition (dictation) ---------------- */
+  function makeDictation() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return null;
+    // Chrome ends a recognition session on its own after silence or a network blip.
+    // While the page still wants the mic, we quietly start a new session so the answer
+    // keeps recording. 'idle' is reported only when stop() is called or a restart fails.
+    let rec = null, want = false, live = false, restarts = 0, stopWaiters = [];
+    const h = { p: null, f: null, s: null };
+    const emit = (k, v) => { try { if (h[k]) h[k](v); } catch (e) { /* ignore */ } };
+    const lang = () => { try { return localStorage.getItem('pte-speech-lang') || 'en-AU'; } catch (e) { return 'en-AU'; } };
+    const goIdle = (reason) => {
+      want = false; live = false; rec = null;
+      emit('s', { state: 'idle', reason });
+      stopWaiters.splice(0).forEach((f) => f());
+    };
+    function session(first, resolve, reject) {
+      const r = new SR();
+      rec = r;
+      r.lang = lang();
+      r.continuous = true;
+      r.interimResults = true;
+      let err = null, started = false;
+      r.onstart = () => {
+        started = true;
+        if (first) { live = true; emit('s', { state: 'listening' }); resolve(); }
+      };
+      r.onresult = (e) => {
+        if (r !== rec) return;
+        let interim = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const x = e.results[i];
+          if (x.isFinal) { if (x[0].transcript.trim()) emit('f', { text: x[0].transcript.trim() }); }
+          else interim += x[0].transcript;
+        }
+        if (interim.trim()) emit('p', { text: interim.trim() });
+      };
+      r.onerror = (e) => {
+        err = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'not_granted' : e.error;
+        if (first && !started) { want = false; rec = null; reject({ code: err }); }
+      };
+      r.onend = () => {
+        if (r !== rec) return;
+        if (first && !started) return;
+        const fatal = err === 'not_granted' || err === 'audio-capture' || err === 'language-not-supported';
+        if (want && !fatal && restarts < 60) {
+          restarts++;
+          setTimeout(() => { if (want && rec === r) session(false); }, 120);
+        } else {
+          goIdle(err || 'stopped');
+        }
+      };
+      try { r.start(); } catch (x) {
+        if (first) { want = false; rec = null; reject({ code: 'unavailable' }); } else goIdle('unavailable');
+      }
+    }
+    return {
+      start() {
+        return new Promise((resolve, reject) => {
+          if (want && live) { resolve(); return; }
+          want = true; restarts = 0;
+          session(true, resolve, reject);
+        });
+      },
+      stop() {
+        return new Promise((resolve) => {
+          if (!rec) { want = false; resolve(); return; }
+          want = false;
+          stopWaiters.push(resolve);
+          const r = rec;
+          // Let Chrome deliver its last final result, then report idle.
+          const prev = r.onend;
+          r.onend = () => { if (prev) prev(); if (rec === r) goIdle('stopped'); };
+          try { r.stop(); } catch (e) { goIdle('stopped'); }
+          setTimeout(() => { if (rec === r) goIdle('stopped'); }, 1500);
+        });
+      },
+      onPartial(f) { h.p = f; },
+      onFinal(f) { h.f = f; },
+      onState(f) { h.s = f; }
+    };
+  }
+
+  /* ---------------- Text to speech (tts) ---------------- */
+  function makeTTS() {
+    if (!('speechSynthesis' in window)) return null;
+    const ss = window.speechSynthesis;
+    let voices = [];
+    const load = () => { voices = ss.getVoices().filter((v) => /^en[-_]/i.test(v.lang)); };
+    load();
+    ss.onvoiceschanged = load;
+    const pick = (name) => {
+      const pref = voices.filter((v) => /en[-_](AU|GB|US)/i.test(v.lang));
+      const pool = pref.length ? pref : voices;
+      const i = { buttery: 0, airy: 1, glassy: 2, rounded: 3 }[name] || 0;
+      return pool.length ? pool[i % pool.length] : null;
+    };
+    let stateCb = null, stopped = false;
+    // Chrome cuts off very long utterances, so speak one sentence at a time.
+    const sentences = (t) => String(t).match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [String(t)];
+    const keep = new Set(); // Chrome can drop events for utterances that get garbage-collected
+    const say = (text, voice, rate) => new Promise((resolve, reject) => {
+      const u = new SpeechSynthesisUtterance(text);
+      const v = pick(voice);
+      if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = 'en-AU'; }
+      u.rate = rate || 1;
+      keep.add(u);
+      let done = false;
+      const finish = (err) => { if (done) return; done = true; clearTimeout(guard); keep.delete(u); err ? reject(err) : resolve(); };
+      // If the browser never reports the end (no voices installed, a stuck engine), move on anyway.
+      const guard = setTimeout(() => finish(), 4000 + text.split(/\s+/).length * 650 / (rate || 1));
+      u.onend = () => finish();
+      u.onerror = (e) => finish({ code: e.error === 'interrupted' || e.error === 'canceled' ? 'viewer_stopped' : 'unavailable' });
+      ss.speak(u);
+    });
+    return {
+      async speak(input, opts = {}) {
+        ss.cancel();
+        stopped = false;
+        const lines = Array.isArray(input) ? input : [{ text: input, voice: opts.voice }];
+        if (stateCb) stateCb({ state: 'speaking' });
+        try {
+          for (const l of lines) {
+            for (const s of sentences(l.text)) {
+              if (stopped) throw { code: 'viewer_stopped' };
+              if (s.trim()) await say(s.trim(), l.voice || opts.voice, l.rate || opts.rate);
+            }
+          }
+        } finally {
+          if (stateCb) stateCb({ state: 'idle', reason: stopped ? 'viewer_stopped' : 'completed' });
+        }
+      },
+      stop() { stopped = true; ss.cancel(); },
+      pause() { ss.pause(); },
+      resume() { ss.resume(); },
+      setRate() { /* rate is set per call */ },
+      onState(f) { stateCb = f; }
+    };
+  }
+
+  /* ---------------- Storage (db) ---------------- */
+  function makeDB() {
+    const K = 'pte-db';
+    const load = () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch (e) { return {}; } };
+    const save = (s) => { try { localStorage.setItem(K, JSON.stringify(s)); } catch (e) { throw { code: 'quota_exceeded' }; } };
+    const snap = (id, v) => ({ id, exists: v !== undefined, data: () => v, metadata: { fromCache: false, hasPendingWrites: false } });
+    const doc = (p) => ({
+      id: p.split('/').pop(),
+      path: p,
+      get: async () => snap(p.split('/').pop(), load()[p]),
+      set: async (d) => { const s = load(); s[p] = JSON.parse(JSON.stringify(d)); save(s); },
+      update: async (d) => { const s = load(); if (!s[p]) throw { code: 'invalid_argument' }; s[p] = { ...s[p], ...d }; save(s); },
+      delete: async () => { const s = load(); delete s[p]; save(s); }
+    });
+    const collection = (c) => ({
+      path: c,
+      doc: (id) => doc(c + '/' + (id || 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7))),
+      get: async () => {
+        const s = load(), depth = c.split('/').length + 1;
+        const docs = Object.keys(s).filter((k) => k.startsWith(c + '/') && k.split('/').length === depth).map((k) => snap(k.split('/').pop(), s[k]));
+        return { docs, size: docs.length, empty: !docs.length };
+      }
+    });
+    return { doc, collection };
+  }
+
+  const caps = { sample, dictation: makeDictation(), tts: makeTTS(), db: makeDB() };
+  async function keySettings() {
+    if (await hasServer()) {
+      showNote('The server already has a Claude API key (from its .env file), so you don\'t need to add one here.');
+      return;
+    }
+    let has = false;
+    try { has = !!localStorage.getItem(KEY_STORE); } catch (e) { /* ignore */ }
+    declinedAt = 0;
+    const k = await showKeyDialog(has);
+    if (k === '') { try { localStorage.removeItem(KEY_STORE); } catch (e) { /* ignore */ } showNote('Your API key was removed from this browser.'); }
+    else if (k) showNote('Saved. AI questions and marking will use this key.');
+  }
+  function showNote(msg) {
+    const n = document.createElement('div');
+    n.setAttribute('role', 'status');
+    n.textContent = msg;
+    n.style.cssText = 'position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#1e1b3a;color:#fff;padding:10px 16px;border-radius:10px;z-index:9999;font:15px/1.4 system-ui,sans-serif;max-width:90vw';
+    document.body.appendChild(n);
+    setTimeout(() => n.remove(), 4000);
+  }
+
+  // autoMic: unlike the claude.ai artifact sandbox, a normal page can start speech
+  // recognition without a key press, so the mic opens on its own at the beep.
+  window.claude = { use: async (name) => caps[name] || null, autoMic: !!caps.dictation, standalone: true, keySettings };
+})();
