@@ -4,29 +4,39 @@
  * recognition, text-to-speech and storage through `window.claude.use(name)`.
  * This file provides the same four capabilities for a normal web page:
  *
- *   sample     -> the Claude Messages API (through server.js, or directly with your own key)
+ *   sample     -> Claude or Gemini (through server.js, or directly with your own key)
  *   dictation  -> the browser's Web Speech API (SpeechRecognition; Chrome or Edge)
  *   tts        -> the browser's speechSynthesis voices
  *   db         -> localStorage (progress stays in this browser)
  *
- * Load it before the page's own script. It does nothing if `window.claude` already exists.
+ * Load it after providers.js and before the page's own script. It does nothing if `window.claude` already exists.
  */
 (function () {
   'use strict';
   if (window.claude && window.claude.use) return;
 
-  const KEY_STORE = 'pte-api-key';
-  const MODEL_STORE = 'pte-model';
-  const DEFAULT_MODEL = 'claude-sonnet-5-5';
+  const { PROVIDERS, ask, detect } = window.PQProviders;
+  // Claude keeps the storage names used before Gemini was added, so saved keys still work.
+  const KEY_STORE = { claude: 'pte-api-key', gemini: 'pte-gemini-key' };
+  const MODEL_STORE = { claude: 'pte-model', gemini: 'pte-gemini-model' };
+  const PROVIDER_STORE = 'pte-provider';
+  const getItem = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+  const setItem = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } };
+  const delItem = (k) => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } };
+  const savedProvider = () => {
+    const p = getItem(PROVIDER_STORE);
+    if (PROVIDERS[p]) return p;
+    return !getItem(KEY_STORE.claude) && getItem(KEY_STORE.gemini) ? 'gemini' : 'claude';
+  };
 
-  /* ---------------- Claude (sample) ---------------- */
-  let serverState = null; // null = unknown, true = server with key, false = no usable server
+  /* ---------------- AI (sample) ---------------- */
+  let serverState = null; // null = unknown, the provider's id = server with key, false = no usable server
   async function hasServer() {
     if (serverState !== null) return serverState;
     try {
       const r = await fetch('api/health', { cache: 'no-store' });
       const j = await r.json();
-      serverState = !!(r.ok && j.ok && j.key);
+      serverState = r.ok && j.ok && j.key ? (PROVIDERS[j.provider] ? j.provider : 'claude') : false;
     } catch (e) {
       serverState = false;
     }
@@ -34,6 +44,7 @@
   }
 
   // One key prompt at a time; if it is cancelled, don't ask again for 5 minutes.
+  // Resolves to { provider, key }, or null if cancelled.
   let keyPrompt = null, declinedAt = 0;
   function askForKey() {
     if (Date.now() - declinedAt < 300000) return Promise.resolve(null);
@@ -42,75 +53,97 @@
     }
     return keyPrompt;
   }
-  function showKeyDialog(hasKey) {
+  // Resolves to { provider, key } when saved, { provider, removed: true } when a saved key is removed, or null.
+  function showKeyDialog() {
     return new Promise((resolve) => {
       const wrap = document.createElement('div');
       wrap.setAttribute('role', 'dialog');
       wrap.setAttribute('aria-modal', 'true');
+      wrap.setAttribute('aria-labelledby', 'pq-key-title');
       wrap.style.cssText = 'position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:9999;padding:16px;font:16px/1.5 system-ui,sans-serif';
       wrap.innerHTML =
         '<form style="background:#fff;color:#1e1b3a;max-width:460px;width:100%;padding:22px;border-radius:14px;border:3px solid #1e1b3a">' +
-        '<h2 style="margin:0 0 8px;font-size:20px">Add your Claude API key</h2>' +
-        '<p style="margin:0 0 12px;color:#4f4b6e">AI questions and marking use your own Anthropic API key. It is saved only in this browser. ' +
+        '<h2 id="pq-key-title" style="margin:0 0 8px;font-size:20px">Add your AI key</h2>' +
+        '<p style="margin:0 0 12px;color:#4f4b6e">AI questions and marking use your own Claude or Gemini API key. You only need one. It is saved only in this browser. ' +
         'For a safer setup, run the included server with the key in a .env file instead (see the README).</p>' +
-        '<input type="password" autocomplete="off" placeholder="sk-ant-..." style="width:100%;font:16px monospace;padding:10px;border:2px solid #1e1b3a;border-radius:8px" required>' +
-        '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">' +
-        (hasKey ? '<button type="button" data-pq-rm style="margin-right:auto;padding:8px 16px;border-radius:8px;border:2px solid #1e1b3a;background:#fff;color:#b3261e;cursor:pointer">Remove saved key</button>' : '') +
+        '<fieldset style="border:0;padding:0;margin:0 0 12px;display:flex;gap:18px;flex-wrap:wrap"><legend style="padding:0;margin-bottom:4px">Which service is your key from?</legend>' +
+        Object.keys(PROVIDERS).map((id) => '<label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="radio" name="pq-provider" value="' + id + '" style="width:auto;margin:0"> ' +
+          PROVIDERS[id].label + ' (' + PROVIDERS[id].company + ')</label>').join('') + '</fieldset>' +
+        '<input type="password" data-pq-key autocomplete="off" aria-label="API key" style="width:100%;box-sizing:border-box;font:16px monospace;padding:10px;border:2px solid #1e1b3a;border-radius:8px">' +
+        '<p style="margin:8px 0 0;font-size:14px;color:#4f4b6e"><a data-pq-link target="_blank" rel="noopener" style="color:#1e1b3a"></a> <span data-pq-msg role="status"></span></p>' +
+        '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">' +
+        '<button type="button" data-pq-rm style="margin-right:auto;padding:8px 16px;border-radius:8px;border:2px solid #1e1b3a;background:#fff;color:#b3261e;cursor:pointer">Remove saved key</button>' +
         '<button type="button" data-pq-x style="padding:8px 16px;border-radius:8px;border:2px solid #1e1b3a;background:#fff;color:#1e1b3a;cursor:pointer">Cancel</button>' +
         '<button type="submit" style="padding:8px 16px;border-radius:8px;border:2px solid #1e1b3a;background:#2bb655;color:#fff;cursor:pointer">Save key</button></div></form>';
       document.body.appendChild(wrap);
-      const input = wrap.querySelector('input');
+      const $ = (s) => wrap.querySelector(s);
+      const input = $('[data-pq-key]'), link = $('[data-pq-link]'), msg = $('[data-pq-msg]'), rm = $('[data-pq-rm]');
+      const radios = [...wrap.querySelectorAll('input[name="pq-provider"]')];
+      const chosen = () => radios.find((r) => r.checked).value;
+      const close = (v) => { wrap.remove(); resolve(v); };
+      function choose(id) {
+        radios.forEach((r) => { r.checked = r.value === id; });
+        const p = PROVIDERS[id], saved = !!getItem(KEY_STORE[id]);
+        input.placeholder = saved ? 'Saved. Leave blank to keep it' : p.keyHint;
+        input.required = !saved;
+        link.href = p.keyUrl;
+        link.textContent = 'Get a ' + p.label + ' key';
+        rm.style.display = saved ? '' : 'none';
+        msg.textContent = '';
+      }
+      choose(savedProvider());
       input.focus();
-      wrap.querySelector('[data-pq-x]').onclick = () => { wrap.remove(); resolve(null); };
-      const rm = wrap.querySelector('[data-pq-rm]');
-      if (rm) rm.onclick = () => { wrap.remove(); resolve(''); };
-      wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') { wrap.remove(); resolve(null); } });
-      wrap.querySelector('form').onsubmit = (e) => {
+      radios.forEach((r) => { r.onchange = () => choose(r.value); });
+      // A pasted key that clearly belongs to the other service switches the choice.
+      input.oninput = () => {
+        const id = detect(input.value.trim());
+        if (id && id !== chosen()) { choose(id); msg.textContent = 'That looks like a ' + PROVIDERS[id].label + ' key, so ' + PROVIDERS[id].label + ' is selected.'; }
+      };
+      $('[data-pq-x]').onclick = () => close(null);
+      rm.onclick = () => {
+        const provider = chosen();
+        delItem(KEY_STORE[provider]);
+        if (getItem(PROVIDER_STORE) === provider) delItem(PROVIDER_STORE);
+        close({ provider, removed: true });
+      };
+      wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(null); });
+      $('form').onsubmit = (e) => {
         e.preventDefault();
-        const k = input.value.trim();
-        if (!k) return;
-        try { localStorage.setItem(KEY_STORE, k); } catch (err) { /* storage blocked */ }
-        wrap.remove();
-        resolve(k);
+        const provider = chosen(), key = input.value.trim() || getItem(KEY_STORE[provider]);
+        if (!key) return;
+        setItem(KEY_STORE[provider], key);
+        setItem(PROVIDER_STORE, provider);
+        close({ provider, key });
       };
     });
   }
 
-  async function callClaude(prompt, maxTokens) {
+  async function callAI(prompt, maxTokens, json) {
     if (await hasServer()) {
-      const r = await fetch('api/claude', {
+      const r = await fetch('api/ai', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ prompt, maxTokens })
+        body: JSON.stringify({ prompt, maxTokens, json: !!json })
       });
+      if (r.status === 401 || r.status === 403) throw { code: 'not_granted', message: await r.text() };
       if (r.status === 429) throw { code: 'rate_limited', message: 'Too many requests. Wait a minute and try again.' };
       if (!r.ok) throw { code: 'unavailable', message: await r.text() };
       return (await r.json()).text || '';
     }
-    let key = null;
-    try { key = localStorage.getItem(KEY_STORE); } catch (e) { /* ignore */ }
-    if (!key) key = await askForKey();
-    if (!key) throw { code: 'not_granted', message: 'No Claude API key was provided.' };
-    let model = DEFAULT_MODEL;
-    try { model = localStorage.getItem(MODEL_STORE) || DEFAULT_MODEL; } catch (e) { /* ignore */ }
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': key,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true'
-      },
-      body: JSON.stringify({ model, max_tokens: maxTokens, messages: [{ role: 'user', content: prompt }] })
-    });
-    if (r.status === 401 || r.status === 403) {
-      try { localStorage.removeItem(KEY_STORE); } catch (e) { /* ignore */ }
-      throw { code: 'not_granted', message: 'The API key was rejected. Add a valid key and try again.' };
+    let provider = savedProvider(), key = getItem(KEY_STORE[provider]);
+    if (!key) {
+      const got = await askForKey();
+      if (!got || !got.key) throw { code: 'not_granted', message: 'No API key was provided.' };
+      provider = got.provider; key = got.key;
     }
-    if (r.status === 429) throw { code: 'rate_limited', message: 'Rate limited by the API.' };
-    if (!r.ok) throw { code: 'unavailable', message: await r.text() };
-    const j = await r.json();
-    return (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+    try {
+      return (await ask({ provider, key, model: getItem(MODEL_STORE[provider]), prompt, maxTokens, json, browser: true })).text;
+    } catch (e) {
+      // Forget a rejected key, unless it has been replaced since this request started.
+      if (e.code === 'bad_key' && getItem(KEY_STORE[provider]) === key) delItem(KEY_STORE[provider]);
+      if (e.code === 'bad_key' || e.code === 'no_access') throw { code: 'not_granted', message: e.message };
+      throw e;
+    }
   }
 
   function parseJSON(text) {
@@ -118,17 +151,17 @@
     try { return JSON.parse(t); } catch (e) { /* fall through */ }
     const a = t.indexOf('{'), b = t.lastIndexOf('}');
     if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { /* fall through */ } }
-    throw { code: 'unavailable', message: 'Claude did not return valid JSON.' };
+    throw { code: 'unavailable', message: 'The AI did not return valid JSON.' };
   }
 
   const asText = (input) => (typeof input === 'string' ? input : (input || []).map((m) => m.content).join('\n\n'));
   const sample = async (input, opts = {}) => {
-    const text = await callClaude(asText(input), opts.maxTokens || 4096);
+    const text = await callAI(asText(input), opts.maxTokens || 4096);
     if (opts.onText) { try { opts.onText({ text, delta: text }); } catch (e) { /* ignore */ } }
     return { text, truncated: false };
   };
   sample.json = async (input, opts = {}) =>
-    parseJSON(await callClaude(asText(input) + '\n\nRespond with the JSON only, with no other text before or after it.', opts.maxTokens || 8000));
+    parseJSON(await callAI(asText(input) + '\n\nRespond with the JSON only, with no other text before or after it.', opts.maxTokens || 8000, true));
   sample.limits = async () => ({ images: false });
 
   /* ---------------- Speech recognition (dictation) ---------------- */
@@ -299,16 +332,16 @@
 
   const caps = { sample, dictation: makeDictation(), tts: makeTTS(), db: makeDB() };
   async function keySettings() {
-    if (await hasServer()) {
-      showNote('The server already has a Claude API key (from its .env file), so you don\'t need to add one here.');
+    const onServer = await hasServer();
+    if (onServer) {
+      showNote('The server already has a ' + PROVIDERS[onServer].label + ' API key (from its .env file), so you don\'t need to add one here.');
       return;
     }
-    let has = false;
-    try { has = !!localStorage.getItem(KEY_STORE); } catch (e) { /* ignore */ }
     declinedAt = 0;
-    const k = await showKeyDialog(has);
-    if (k === '') { try { localStorage.removeItem(KEY_STORE); } catch (e) { /* ignore */ } showNote('Your API key was removed from this browser.'); }
-    else if (k) showNote('Saved. AI questions and marking will use this key.');
+    const k = await showKeyDialog();
+    if (!k) return;
+    const label = PROVIDERS[k.provider].label;
+    showNote(k.removed ? 'Your ' + label + ' key was removed from this browser.' : 'Saved. AI questions and marking will use ' + label + '.');
   }
   function showNote(msg) {
     const n = document.createElement('div');

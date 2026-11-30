@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /*
- * PTE Quest server: serves the app from ./public and forwards AI requests to the
- * Claude Messages API, so your API key stays on your machine and never reaches the browser.
+ * PTE Quest server: serves the app from ./public and forwards AI requests to Claude or
+ * Gemini, so your API key stays on your machine and never reaches the browser.
  * No dependencies: needs Node.js 18 or newer.
  */
 'use strict';
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { PROVIDERS, ask, cleanKey } = require('./public/providers.js');
 
 // Load .env (KEY=value lines) without any package.
 const envFile = path.join(__dirname, '.env');
@@ -20,9 +21,20 @@ if (fs.existsSync(envFile)) {
   }
 }
 
-const API_KEY = (process.env.ANTHROPIC_API_KEY || '').trim();
-const MODEL = process.env.CLAUDE_MODEL || 'claude-sonnet-5-5';
-const BASE_URL = (process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com').replace(/\/+$/, '');
+const env = (name) => (process.env[name] || '').trim();
+const SETTINGS = {
+  claude: { keyName: 'ANTHROPIC_API_KEY', model: env('CLAUDE_MODEL'), baseUrl: env('ANTHROPIC_BASE_URL') },
+  gemini: { keyName: 'GEMINI_API_KEY', model: env('GEMINI_MODEL'), baseUrl: env('GEMINI_BASE_URL') }
+};
+for (const s of Object.values(SETTINGS)) s.key = cleanKey(process.env[s.keyName]);
+
+// AI_PROVIDER picks the service. Without it, use whichever key is set (Claude if both are).
+const ASKED = env('AI_PROVIDER').toLowerCase();
+const CHOSEN = SETTINGS[ASKED] ? ASKED : '';
+const PROVIDER = CHOSEN || (!SETTINGS.claude.key && SETTINGS.gemini.key ? 'gemini' : 'claude');
+const API_KEY = SETTINGS[PROVIDER].key;
+const MODEL = SETTINGS[PROVIDER].model || PROVIDERS[PROVIDER].defaultModel;
+const BASE_URL = (SETTINGS[PROVIDER].baseUrl || PROVIDERS[PROVIDER].baseUrl).replace(/\/+$/, '');
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
 const ROOT = path.join(__dirname, 'public');
@@ -66,8 +78,8 @@ function readBody(req, limit = 2e6) {
   });
 }
 
-async function askClaude(req, res) {
-  if (!API_KEY) return send(res, 503, { error: 'ANTHROPIC_API_KEY is not set. Add it to .env and restart the server.' });
+async function askAI(req, res) {
+  if (!API_KEY) return send(res, 503, { error: 'No API key is set. Add ANTHROPIC_API_KEY or GEMINI_API_KEY to .env and restart the server.' });
   if (!allow()) return send(res, 429, { error: 'Rate limit reached. Try again in a minute.' });
   let body;
   try { body = JSON.parse(await readBody(req)); } catch (e) { return send(res, 400, { error: 'Bad request body.' }); }
@@ -75,22 +87,11 @@ async function askClaude(req, res) {
   if (!prompt.trim()) return send(res, 400, { error: 'Missing prompt.' });
   const maxTokens = Math.min(MAX_TOKENS_CAP, Math.max(256, Number(body.maxTokens) || 4096));
   try {
-    const r = await fetch(BASE_URL + '/v1/messages', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': API_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, messages: [{ role: 'user', content: prompt }] })
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      const msg = (j.error && j.error.message) || 'Claude API error ' + r.status;
-      console.error('[claude]', r.status, msg);
-      return send(res, r.status === 429 ? 429 : 502, { error: msg });
-    }
-    const text = (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
-    send(res, 200, { text, stop: j.stop_reason });
+    send(res, 200, await ask({ provider: PROVIDER, key: API_KEY, model: MODEL, baseUrl: BASE_URL, prompt, maxTokens, json: !!body.json }));
   } catch (e) {
-    console.error('[claude]', e.message);
-    send(res, 502, { error: 'Could not reach the Claude API: ' + e.message });
+    console.error('[' + PROVIDER + ']', e.code || 'error', e.message);
+    const status = { bad_key: 401, no_access: 403, rate_limited: 429 }[e.code] || 502;
+    send(res, status, { error: e.message });
   }
 }
 
@@ -108,10 +109,10 @@ function serveStatic(req, res) {
 
 const server = http.createServer(async (req, res) => {
   const url = req.url.split('?')[0];
-  if (url === '/api/health' && req.method === 'GET') return send(res, 200, { ok: true, key: !!API_KEY, model: MODEL });
-  if (url === '/api/claude') {
+  if (url === '/api/health' && req.method === 'GET') return send(res, 200, { ok: true, key: !!API_KEY, provider: PROVIDER, model: MODEL });
+  if (url === '/api/ai') {
     if (req.method !== 'POST') return send(res, 405, { error: 'Use POST.' });
-    return askClaude(req, res);
+    return askAI(req, res);
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
   serveStatic(req, res);
@@ -120,6 +121,9 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   const where = 'http://' + (HOST === '0.0.0.0' ? 'localhost' : HOST) + ':' + PORT;
   console.log('PTE Quest is running at ' + where);
-  console.log(API_KEY ? 'Claude model: ' + MODEL : 'No ANTHROPIC_API_KEY found: AI features will ask for a key in the browser. See README.md.');
+  if (ASKED && ASKED !== 'auto' && !CHOSEN) console.log('AI_PROVIDER=' + ASKED + ' is not recognised (use claude or gemini), so it was ignored.');
+  if (API_KEY) console.log('AI: ' + PROVIDERS[PROVIDER].label + ' (' + MODEL + ')');
+  else if (CHOSEN) console.log('AI_PROVIDER is ' + CHOSEN + ' but ' + SETTINGS[CHOSEN].keyName + ' is not set: AI features will ask for a key in the browser.');
+  else console.log('No ANTHROPIC_API_KEY or GEMINI_API_KEY found: AI features will ask for a key in the browser. See README.md.');
   console.log('Open it in Chrome or Edge (speech recognition needs one of them). Press Ctrl+C to stop.');
 });

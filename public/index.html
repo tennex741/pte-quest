@@ -283,6 +283,7 @@ body.exam :focus-visible{outline:2px solid #1f6fb5;outline-offset:2px}
 <div class="top"><span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#ffc93c" stroke="#0d0b1f" stroke-width="2.5"/><path d="M16 7l2.6 5.6 6 .7-4.5 4.1 1.2 6L16 20.4 10.7 23.4l1.2-6-4.5-4.1 6-.7z" fill="#fff" stroke="#0d0b1f" stroke-width="1.8" stroke-linejoin="round"/></svg>PTE Quest</span><span class="xp" id="xpill"></span><span id="sec">Setup</span><span class="sp"></span><span id="qn"></span><span class="tm" id="tm"></span><button class="ghost" id="exit" hidden>Exit</button><i id="tprog"></i></div>
 <main><div class="card" id="app"></div></main>
 <div class="nav"><span class="note" id="note"></span><button id="next">Next</button></div>
+<script src="providers.js"></script>
 <script src="claude-shim.js"></script>
 <script src="bank.js"></script>
 <script>
@@ -637,7 +638,7 @@ async function ai(it,r){r=r||{};const t=it.type,speak=['di','rl','sgd','rts'].in
  if(!String(r.text||'').trim())return zero('Nothing was recorded or written, which scores zero.');
  const form=speak?null:formScore(t,r.text);
  if(form===0)return zero('Form is 0, so the whole response scores zero (Form is a gatekeeper). Why: '+formWhy(t,r.text)+' Your answer: "'+String(r.text).trim().slice(0,600)+'"');
- if(!S)return {frac:null,traits:[],detail:'Not scored',fb:'AI scoring needs a Claude API key. Add one in .env (see the README) or when the page asks, then retake this question.'};
+ if(!S)return {frac:null,traits:[],detail:'Not scored',fb:'AI scoring needs a Claude or Gemini API key. Add one in .env (see the README) or when the page asks, then retake this question.'};
  const keys=Object.keys(rub);if(speak&&!r.typed)keys.push('Pronunciation');if(t==='swt')keys.push('Complete sentence');
  const p=`You are a trained PTE Academic human rater double-marking a practice response, applying Pearson's band descriptors strictly and consistently. Do not reward length, memorised template phrases or generic filler: Pearson treats significant pre-prepared material as irrelevant.
 Task: ${NAMES[t]}
@@ -652,7 +653,7 @@ Return only JSON with exactly these keys: {${keys.map(k=>'"'+k+'":0').join(',')}
    if(speak){traits.push(TR('Oral fluency',ofScore(r),5,['S']),TR('Pronunciation',r.typed?null:val('Pronunciation',5),5,['S'],true))}else{const f2=t==='swt'&&val('Complete sentence',1)===0?0:form;traits.splice(1,0,TR('Form',f2,FORMMAX[t],['W']));if(f2===0)j.feedback='Form is 0 because this is not one complete sentence with a main verb, so the whole response scores zero. '+(j.feedback||'')}
    const gc=traits.find(x=>x.n==='Content'),gf=traits.find(x=>x.n==='Form');const gnote=gc&&gc.s===0?'Content is 0, so every other trait is also 0 (Content is a gatekeeper, as in the real test). ':gf&&gf.s===0&&!/^Form is 0/.test(j.feedback||'')?'Form is 0, so every other trait is also 0. ':'';
    gate(traits,['Content','Form']);
-   return pack(traits,gnote+(r.typed&&speak?'Typed answer: fluency and pronunciation not measured. ':'')+(j.feedback||'')+(j.tip?' Tip: '+j.tip:''))}catch(e){if(e&&e.code==='not_granted')return {frac:null,traits:[],detail:'Not scored',fb:'Not scored: no working Claude API key. Add your key (see the README), then retake this question.'};await sleep(4000)}}
+   return pack(traits,gnote+(r.typed&&speak?'Typed answer: fluency and pronunciation not measured. ':'')+(j.feedback||'')+(j.tip?' Tip: '+j.tip:''))}catch(e){if(e&&e.code==='not_granted')return {frac:null,traits:[],detail:'Not scored',fb:'Not scored: no working Claude or Gemini API key. Add your key (see the README), then retake this question.'};await sleep(4000)}}
  return {frac:null,traits:[],detail:'Not scored',fb:'Scoring failed. Paste your results into the chat for marking.'}}
 async function finish(){clearInterval(secT);$('#sec').textContent='Results';$('#qn').textContent='';$('#tm').textContent='';$('#next').hidden=true;$('#note').textContent='';
  const app=$('#app');app.innerHTML=`<h1>Scoring your test…</h1><p class="ins" id="prog">Marking objective questions</p><div class="bar"><i id="pb"></i></div>`;
@@ -761,7 +762,7 @@ async function genType(t,n,onp){if(t==='pi')return [{type:'pi',sec:SW,prep:25,re
  const p=`Write ${ask} original PTE Academic "${NAMES[t]}" practice questions that match the real exam's length, style and difficulty mix. ${DIFFTXT()} Avoid rare, showy or highly technical words.${MIX[t]?' '+MIX[t](ask):''}${sits}${diMix} Use a different topic for each, drawn from: ${topics}. Approach each topic from a fresh angle rather than its most obvious one. Do not copy published PTE questions. Return only JSON of the form {"items":[ITEM, ...]} where each ITEM is shaped like: ${GEN[t]}`;
  for(let a=0;a<2;a++){try{const j=await S.json(p,{modelTier:'default'});const its=((j&&j.items)||[]).map(g=>build(t,g)).filter(Boolean);if(its.length)return its.slice(0,n)}catch(e){if(e&&e.code==='not_granted')throw e;await sleep(3000)}}
  return []}
-async function startGen(title,groups,main,kind,part){if(!S){alertBox('Writing new questions needs a Claude API key. Add one in .env (see the README) and restart the server, or try a ready-made set.');return}
+async function startGen(title,groups,main,kind,part){if(!S){alertBox('Writing new questions needs a Claude or Gemini API key. Add one in .env (see the README) and restart the server, or try a ready-made set.');return}
  token++;$('#exit').hidden=false;$('#sec').textContent='Building your test';$('#qn').textContent='';$('#tm').textContent='';$('#next').hidden=true;
  const jobs=[];groups.forEach((g,gi)=>g.plan.forEach(([t,n])=>jobs.push({gi,t,n,res:null})));
  const app=$('#app');app.innerHTML=`<h1>Writing fresh questions…</h1><p class="ins" id="prog"></p><div class="bar"><i id="pb"></i></div><p class="small">${jobs.length>8?'A full-length test takes 2–4 minutes to write.':'This takes about half a minute to a minute.'}</p>`;const tk=token;
@@ -769,7 +770,7 @@ async function startGen(title,groups,main,kind,part){if(!S){alertBox('Writing ne
  let q=0;const worker=async()=>{while(q<jobs.length&&!denied&&tk===token){const j=jobs[q++];try{j.res=await genType(j.t,j.n)}catch(e){denied=true;j.res=[]}done++;if(tk===token)upd()}};
  await Promise.all([worker(),worker(),worker()]);
  if(tk!==token)return;
- if(denied){alertBox('No working Claude API key was found, so new sets can\'t be written. Check the key in .env (see the README). The ready-made sets still work.');return}
+ if(denied){alertBox('No working Claude or Gemini API key was found, so new sets can\'t be written. Check the key in .env (see the README). The ready-made sets still work.');return}
  const items=[];groups.forEach((g,gi)=>{const got=jobs.filter(j=>j.gi===gi).flatMap(j=>j.res||[]);if(got.length)items.push(g.intro,...got)});
  if(!items.filter(x=>x.type!=='intro'&&x.type!=='pi').length){alertBox('Question generation failed. Try again in a minute, or use a ready-made set.');return}
  runItems(title,items,main,kind,part)}
@@ -995,7 +996,7 @@ function libView(){const cnt=p=>p.reduce((a,x)=>a+x[1],0),total=cnt(P1)+cnt(P2)+
   <div class="chk"><b>Headset check</b><p>You should hear a short sentence.</p><button class="ghost" id="tt">Play audio</button> <span class="small" id="ttr"></span></div>
   <div class="chk"><b>Microphone check</b><p>Press Start, say "testing one two three", then Stop.</p><button class="ghost" id="mt">Start</button><div class="live" id="mtr"></div></div>
  </div>
- <div class="setrow" style="margin:4px 0 6px"><label>Difficulty of new AI questions <select id="diff"><option value="real" ${DIFF==='real'?'selected':''}>Real exam level (recommended)</option><option value="hard" ${DIFF==='hard'?'selected':''}>Slightly harder</option></select></label>${window.claude&&window.claude.keySettings?' <button class="ghost" id="apikey" type="button">Claude API key</button>':''}</div>
+ <div class="setrow" style="margin:4px 0 6px"><label>Difficulty of new AI questions <select id="diff"><option value="real" ${DIFF==='real'?'selected':''}>Real exam level (recommended)</option><option value="hard" ${DIFF==='hard'?'selected':''}>Slightly harder</option></select></label>${window.claude&&window.claude.keySettings?' <button class="ghost" id="apikey" type="button">AI key</button>':''}</div>
  <h2>Full mock tests</h2>
  <div class="grid2"><div class="chk pm"><b>New AI mock</b><p>${total} questions, all 22 types, about 2 hours. Fresh every time.</p><button id="mockai">Start</button></div>
   ${READY_MOCKS.map((m,i)=>`<div class="chk pm"><b>${esc(m.name)}</b><p>${m.items().filter(x=>x.type!=='intro').length} questions, ready-made.</p><button class="ghost" data-rm="${i}">Start</button></div>`).join('')}</div>
