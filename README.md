@@ -63,11 +63,17 @@ The app uses whichever key is there. If you fill in both, it uses Claude unless 
 - Drills for any single question type, with real timings.
 - Covers the current test format, including Summarize Group Discussion and Respond to a Situation.
 - Test screens switch to a plain, exam-style layout so the real test feels familiar. The microphone opens at the beep and closes after 3 seconds of silence, recordings play once, and there is no going back.
-- A difficulty switch for AI-written questions: real exam level (default) or slightly harder.
+
+**Difficulty**
+- Every question is measured for uncommon words, sentence length and word length. The limits were set by measuring Pearson's public PTE Academic samples, so "real exam level" means no harder than most of them. All ready-made questions are within it.
+- AI-written questions get the same limits as exact rules. Any that still come out too hard are sent back once to be rewritten in plainer English, with the hard words named. Spare questions are used first, so this usually costs no extra request.
+- Repeat Sentence and Write From Dictation are mostly about campus life. Other questions stay with everyday subjects, and need no knowledge of the topic.
+- Three levels for AI-written questions: easier (to build up), real exam level (default) or slightly harder. The results page shows how many questions were within real exam level.
+- The meter can't judge everything. It doesn't measure how difficult an idea is, and for reading passages and lectures, where Pearson publishes few samples, it uses limits close to those for Read Aloud.
 
 **Voices**
 - Ready-made tests use natural recordings that come with the app, with British and American women and men. Group discussions have a different person for each speaker.
-- AI-written questions are read by the same natural voices, running on your own computer. The app offers the voice once: a free download of about 350 MB, kept in your `.pte-quest` folder, with no limits and nothing sent to the internet. You can also get it from the headset check in the Practice library.
+- AI-written questions are read by the same natural voices, running on your own computer. They are paced towards 150 words a minute, close to a real lecturer. The app offers the voice once: a free download of about 350 MB, kept in your `.pte-quest` folder, with no limits and nothing sent to the internet. You can also get it from the headset check in the Practice library.
 - Recordings are prepared while you answer earlier questions, so they start on time. On a slow computer a long lecture may need a moment ("Preparing the recording"). It uses about 1 GB of memory while it runs and gives it back when idle.
 - Without the download, the app uses the most natural voice your browser has.
 

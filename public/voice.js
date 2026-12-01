@@ -70,19 +70,27 @@
   // British and American, women and men. The real test also mixes speakers and accents.
   const SOLO = ['bf_emma', 'bm_george', 'af_heart', 'am_michael', 'af_bella', 'bm_fable', 'am_fenrir', 'bf_isabella'];
   const GROUPS = [['bf_emma', 'am_michael', 'af_heart'], ['bm_george', 'af_bella', 'am_fenrir'], ['af_heart', 'bm_fable', 'bf_isabella'], ['am_michael', 'bf_emma', 'bm_george']];
-  // Single sentences come out hurried, and some speakers faster than others: calm them to everyday speech.
-  const SHORT = { bf_emma: 0.78, bm_george: 0.96, af_heart: 0.8, am_michael: 0.95, af_bella: 0.86, bm_fable: 0.96, am_fenrir: 0.81, bf_isabella: 0.86 };
+  // How fast each speaker naturally talks (characters a second), in a single sentence and in a talk. Real lecturers speak
+  // at about 150 words a minute, so each recording is paced to that: plain words would otherwise sound hurried.
+  const CPS = { bf_emma: [17.7, 18.9], bm_george: [15.3, 15.6], af_heart: [18.4, 16.7], am_michael: [16.6, 15.9], af_bella: [17.7, 16.3], bm_fable: [15.5, 17.5], am_fenrir: [19.4, 16.9], bf_isabella: [17.9, 17.6] };
+  const GAP = 0.45;
+  // the engine's speed that makes this text come out at so many words a minute
+  function pace(text, voice, perMinute, short, pauses) {
+    const words = (text.match(/[^ ]+/g) || []).length, want = words / perMinute * 60 - pauses, natural = text.length / CPS[voice][short ? 0 : 1];
+    return Math.min(1.02, Math.max(0.76, want > 0 ? natural / want : 0.76));
+  }
   const VOICES = [...new Set([...SOLO, ...GROUPS.flat()])];
   const asLines = (input) => (Array.isArray(input) ? input : [{ text: input }]).map((l) => ({ text: String(l.text || ''), who: l.voice || '' }));
   const keyOf = (input) => hash(JSON.stringify(asLines(input).map((l) => [l.who, l.text]))).toString(36);
   // Who says what: one person per recording, or one per speaker in a discussion.
   function cast(input) {
     const lines = asLines(input), h = hash(lines.map((l) => l.text).join('|')), names = [...new Set(lines.map((l) => l.who))];
-    const group = GROUPS[h % GROUPS.length], solo = SOLO[h % SOLO.length], speed = 0.97 + (Math.floor(h / 8) % 5) * 0.015;
+    const group = GROUPS[h % GROUPS.length], solo = SOLO[h % SOLO.length], rate = Math.floor(h / 8) % 5;
     const short = lines.length === 1 && lines[0].text.split(/\s+/).length <= 20, out = [];
     lines.forEach((l, i) => {
       const voice = names.length > 1 ? group[names.indexOf(l.who) % group.length] : solo, ps = pieces(l.text);
-      ps.forEach((text, k) => out.push({ text, voice, speed: +(short ? SHORT[voice] : speed).toFixed(3), gap: k < ps.length - 1 ? 0.32 : i < lines.length - 1 ? 0.5 : 0 }));
+      const speed = short ? pace(l.text, voice, 138 + rate * 2, true, 0) : pace(l.text, voice, 146 + rate * 3, false, (ps.length - 1) * GAP);
+      ps.forEach((text, k) => out.push({ text, voice, speed: +speed.toFixed(3), gap: k < ps.length - 1 ? GAP : i < lines.length - 1 ? 0.6 : 0 }));
     });
     return out;
   }
