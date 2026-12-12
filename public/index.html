@@ -76,6 +76,7 @@ textarea:focus,input:focus,select:focus{background:var(--soft)}
 .rec:has(.bar.r) .lbl{color:var(--rec)}
 @media (prefers-reduced-motion:no-preference){.rec:has(.bar.r) .lbl svg{animation:mic 1s ease-in-out infinite}@keyframes mic{50%{transform:scale(1.25)}}}
 .st{font-weight:700}.st.on{color:var(--rec)}
+.wave{display:block;width:100%;height:56px;color:var(--rec)}
 .bar{height:14px;border-radius:999px;background:var(--card);border:2px solid var(--line);overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(-45deg,var(--acc) 0 10px,color-mix(in srgb,var(--acc) 80%,#fff) 10px 20px);transition:width .1s linear}
 .bar.r i{background:repeating-linear-gradient(-45deg,var(--rec) 0 10px,color-mix(in srgb,var(--rec) 75%,#fff) 10px 20px)}
@@ -204,6 +205,47 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;color:var(--grape
 .iwb i{display:block;height:100%;background:repeating-linear-gradient(-45deg,var(--cc,var(--grape)) 0 10px,color-mix(in srgb,var(--cc,var(--grape)) 75%,#fff) 10px 20px)}
 .irow button{min-height:38px;padding:4px 14px}
 @media(max-width:700px){.irow{grid-template-columns:minmax(0,1fr) auto}.irow .iw{grid-column:1/-1}.irow .ia,.irow .ig{grid-row:3}.irow button{grid-row:1;grid-column:2}}
+.sg h3{font:700 19px var(--fd);margin:0 0 6px}
+.sg .ist{color:var(--mute);font-weight:700}
+.sg-q summary b{color:var(--ink)}
+.sg-nav{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 4px}
+.sg-nav a{padding:8px 16px;border-radius:999px;border:var(--bw) solid var(--line);background:color-mix(in srgb,var(--cc) 18%,var(--card));color:var(--ink);font-weight:700;text-decoration:none;box-shadow:0 3px 0 var(--line)}
+.sg-nav a:hover{background:color-mix(in srgb,var(--cc) 32%,var(--card))}
+.sg-rg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:10px}
+.sg-rule{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:var(--r1);background:var(--soft);border:2px solid var(--line)}
+.sg-rule .tr{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--gold);border:2px solid var(--line);font:700 15px var(--fd);color:#1e1b3a}
+.sg-rule b{font:700 17px var(--fd)}.sg-rule p{margin:4px 0 0;color:var(--mute);font-size:15px;line-height:1.5}
+.sg-lead{font-size:17px;margin:8px 0 14px}
+.sg-split{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;margin-bottom:18px}
+.sg-top,.sg-tips{padding:14px;border-radius:var(--r1);border:2px solid var(--line);background:var(--soft)}
+.sg-top .tp{margin-top:8px;color:var(--ink);text-decoration:none;border-radius:var(--r1);padding:2px 4px}.sg-top .tp:hover{background:var(--goldbg)}
+.sg-tl{margin:6px 0 0;padding-left:20px;display:grid;gap:6px;line-height:1.5}
+.sg-h3{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sg-all{min-height:32px;padding:2px 12px;font-size:14px}
+.sg-qs{display:grid;gap:10px}
+.sg-q{border:2px solid var(--line);border-radius:var(--r1);background:var(--card);overflow:hidden}
+.sg-q.hot{border-left:8px solid var(--gold2)}
+.sg-q summary{cursor:pointer;list-style:none;display:grid;gap:4px;padding:12px 44px 12px 14px;position:relative}
+.sg-q summary::-webkit-details-marker{display:none}
+.sg-q summary::after{content:"+";position:absolute;right:14px;top:10px;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;border:2px solid var(--line);font:700 16px var(--fd);background:var(--soft)}
+.sg-q[open] summary::after{content:"\2212"}
+.sg-q summary:hover{background:var(--soft)}
+.sg-qh{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.sg-qh b{font:700 18px var(--fd)}
+.sg-badge{font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--gold);color:#1e1b3a;border:2px solid var(--line)}
+.sg-goal{color:var(--mute)}
+.sg-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.sg-meta>span{font-size:13px;padding:2px 9px;border-radius:999px;border:1.5px solid color-mix(in srgb,var(--ink) 25%,transparent)}
+.sg-sk{background:color-mix(in srgb,var(--cc,var(--grape)) 20%,var(--card));font-weight:700}
+.sg-time{font-weight:700}
+.sg-body{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;padding:4px 14px 14px;align-items:start}
+.sg-box{padding:12px 14px;border-radius:var(--r1);border:2px solid var(--line)}
+.sg-box h4{margin:0 0 6px;font:700 16px var(--fd)}
+.sg-box ol,.sg-box ul{margin:0;padding-left:20px;display:grid;gap:5px;line-height:1.5;font-size:15px}
+.sg-box.do{background:color-mix(in srgb,var(--acc) 13%,var(--card))}
+.sg-box.look{background:color-mix(in srgb,var(--sky) 13%,var(--card))}
+.sg-box.care{background:color-mix(in srgb,var(--coral) 14%,var(--card))}
+.sg-body>button{grid-column:1/-1;justify-self:start}
+@media(max-width:700px){.sg-split{grid-template-columns:1fr}}
 .tops{display:grid;gap:8px;margin-top:10px}
 .tp{display:grid;grid-template-columns:2em minmax(0,1.2fr) minmax(0,1fr) 3em;gap:10px;align-items:center}
 .tp .tr{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--gold);border:2px solid var(--line);font:700 15px var(--fd);color:#1e1b3a}
@@ -254,6 +296,7 @@ body.exam .rec,body.exam .rec:has(.bar.r){background:#fff;border:1px solid #999;
 body.exam .lbl,body.exam .rec:has(.bar.r) .lbl{font:400 14px Arial,Helvetica,sans-serif;color:#333}
 body.exam .lbl svg{display:none}
 body.exam .st{font-weight:400;font-size:14px}body.exam .st.on{color:#c00}
+body.exam .wave{color:#c62828;height:52px}
 body.exam .bar{height:10px;border:1px solid #999;border-radius:0;background:#e8e8e8}
 body.exam .bar i,body.exam .bar.r i{background:#1f6fb5;border-radius:0}
 body.exam button,body.exam .btn{font:400 14px Arial,Helvetica,sans-serif;min-height:34px;padding:6px 16px;border-radius:3px;border:1px solid #888;background:#e9e9e9;color:#222;box-shadow:none;text-shadow:none}
@@ -285,8 +328,13 @@ body.exam :focus-visible{outline:2px solid #1f6fb5;outline-offset:2px}
 <div class="nav"><span class="note" id="note"></span><button id="next">Next</button></div>
 <script src="providers.js"></script>
 <script src="voice.js"></script>
+<script src="gemini-voice.js"></script>
 <script src="claude-shim.js"></script>
+<script src="lecture.js"></script>
+<script src="wave.js"></script>
+<script src="study.js"></script>
 <script src="bank.js"></script>
+<script src="bank2.js"></script>
 <script src="words.js"></script>
 <script src="level.js"></script>
 <script>
@@ -300,19 +348,21 @@ const NUMW=['zero','one','two','three','four','five','six','seven','eight','nine
 const ORDW={one:'first',two:'second',three:'third',five:'fifth',eight:'eighth',nine:'ninth',twelve:'twelfth'};
 const ord=n=>{const w=n2w(n).split(' '),l=w.pop();return [...w,ORDW[l]||(l.endsWith('y')?l.slice(0,-1)+'ieth':l+'th')].join(' ')};
 const n2w=n=>n<20?NUMW[n]:n<100?TENW[Math.floor(n/10)]+(n%10?' '+NUMW[n%10]:''):n<1000?NUMW[Math.floor(n/100)]+' hundred'+(n%100?' '+n2w(n%100):''):String(n);
+/* larger numbers, as dictation writes them (80,000 or 80000) for words that were said (eighty thousand) */
+const bigw=n=>n<1000?n2w(n):n<1e6?bigw(Math.floor(n/1000))+' thousand'+(n%1000?' '+n2w(n%1000):''):n<1e9?bigw(Math.floor(n/1e6))+' million'+(n%1e6?' '+bigw(n%1e6):''):String(n);
 /* speech words: undo dictation habits (digits, US spelling, hyphens, apostrophes) on both sides before comparing */
 const UKUS={ageing:'aging',judgement:'judgment',acknowledgement:'acknowledgment',grey:'gray',catalogue:'catalog',dialogue:'dialog',analogue:'analog',tyre:'tire',tyres:'tires',plough:'plow',cheque:'check',learnt:'learned',spelt:'spelled',dreamt:'dreamed',kerb:'curb',aluminium:'aluminum',mould:'mold',moult:'molt',sceptical:'skeptical',paediatric:'pediatric',anaemia:'anemia',oestrogen:'estrogen',manoeuvre:'maneuver',defence:'defense',offence:'offense',licence:'license',practise:'practice',practised:'practiced',enrolment:'enrollment',fulfil:'fulfill',skilful:'skillful',wilful:'willful',instalment:'installment'};
 const canon=w=>{w=UKUS[w]||w;return w.replace(/isation(s?)$/,'ization$1').replace(/is(e|ed|es|ing|er|ers)$/,'iz$1').replace(/ys(e|ed|es|ing)$/,'yz$1').replace(/^(.{3,})our(s|al|ally|ed|ing|ite|ites|ful|hood|hoods|able|er|ers)?$/,'$1or$2').replace(/^(.{2,})tre(s?)$/,'$1ter$2').replace(/([aeiou])ll(ed|ing|er|ers)$/,'$1l$2').replace(/^programme(s?)$/,'program$1').replace(/^enroll/,'enrol')};
 const FILL=/\b(uh+|um+|erm+|er|ah+|hmm+|mm+)\b/g;
 const frags=s=>(String(s||'').match(/\b[a-z]+-(?=\s|$|[,.])/gi)||[]).length;
 const fills=s=>(String(s||'').toLowerCase().match(FILL)||[]).length;
-const swords=s=>String(s||'').replace(/\b[a-z]+-(?=\s|$|[,.])/gi,' ').toLowerCase().replace(FILL,' ').replace(/(\d+)\s*%/g,'$1 percent').replace(/\b(\d{1,2})(st|nd|rd|th)\b/g,(m,d)=>ord(+d)).replace(/\b\d{1,3}\b/g,m=>n2w(+m)).replace(/['’]/g,'').replace(/[^a-z0-9\s-]/g,' ').replace(/(\w)-(\w)/g,'$1$2').replace(/-/g,' ').split(/\s+/).filter(Boolean).map(canon);
+const swords=s=>String(s||'').replace(/\b[a-z]+-(?=\s|$|[,.])/gi,' ').toLowerCase().replace(FILL,' ').replace(/(\d+)\s*%/g,'$1 percent').replace(/\b(\d{1,2})(st|nd|rd|th)\b/g,(m,d)=>ord(+d)).replace(/\b\d{1,3}(?:,\d{3})+\b|\b\d{4,9}\b/g,m=>bigw(+m.replace(/,/g,''))).replace(/\b\d{1,3}\b/g,m=>n2w(+m)).replace(/\b(hundred|thousand|million) and\b/g,'$1').replace(/['’]/g,'').replace(/[^a-z0-9\s-]/g,' ').replace(/(\w)-(\w)/g,'$1$2').replace(/-/g,' ').split(/\s+/).filter(Boolean).map(canon);
 const wc=s=>String(s||'').trim().split(/\s+/).filter(Boolean).length;
 
 /* ---------- test content (original practice material) ---------- */
 const SW='Speaking & Writing',RD='Reading',LS='Listening';
 const MOCK=[
-{type:'intro',sec:SW,title:'Part 1: Speaking & Writing',body:'Speaking questions open the microphone on a beep. Begin as soon as you hear it, because three silent seconds close the microphone, as in the real test.'},
+{type:'intro',sec:SW,title:'Part 1: Speaking & Writing',body:'Speaking questions open the microphone on a beep. Begin as soon as you hear it. The microphone stays open for the full response time, or until you press Next.'},
 {type:'pi',sec:SW,prep:25,rec:30,text:'Tell us a little about yourself. You might mention what you enjoy, what you study or do for work, your plans, or why you are learning English.'},
 {type:'ra',sec:SW,prep:35,rec:40,text:'Solar and wind power have grown quickly over the past ten years, mainly because the equipment has become much cheaper. Many governments now help families to pay for solar panels on their homes. In some places, clean energy already supplies more than half of all the electricity that people use.'},
 {type:'ra',sec:SW,prep:35,rec:40,text:'People who study the distant past have found that goods travelled much further than we once believed. Pieces of glass and cloth have been discovered thousands of kilometres from where they were made. These finds suggest that early societies were in regular contact with each other.'},
@@ -378,7 +428,7 @@ mcm:'Read the text, then tick every correct option. There is more than one, and 
 ro:'These sentences are mixed up. Use the arrows to put them back in order.',
 rfib:'Fill each gap with a word from the list. A word is used once at most, and a few are left over.',
 mcs:'Read the text, then pick the one best option.',
-sst:'Listen to a short talk, then summarise it in 50–70 words for someone who missed it. You have 10 minutes.',
+sst:'Watch and listen to a short lecture, then summarise it in 50–70 words for someone who missed it. You have 10 minutes.',
 lmcm:'Listen, then tick every correct option. Wrong ticks lose marks.',
 lfib:'Listen, and type each missing word.',
 hcs:'Listen, then pick the summary that matches the recording best.',
@@ -414,16 +464,17 @@ const setSt=(t,on)=>{const e=$('#st');if(e){e.textContent=t;e.className='st'+(on
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function wait(sec,label,tk,until){for(let t=sec;t>0;t-=.25){if(tk!==token||(until&&until()))return false;if(label)setSt(label+' '+Math.ceil(t)+' seconds');const b=$('#pb');if(b)b.style.width=((sec-t)/sec*100)+'%';await sleep(250)}return tk===token}
-async function play(a){if(!T)return false;const w=T.prepare?setTimeout(()=>setSt('Status: Preparing the recording'),500):0;try{await T.speak(a,{language:'en',onStart:()=>{clearTimeout(w);if(w)setSt('Status: Playing')}});return true}catch(e){return false}finally{clearTimeout(w)}}
+async function play(a,go){if(!T)return false;const w=T.prepare?setTimeout(()=>setSt('Status: Preparing the recording'),500):0;try{await T.speak(a,{language:'en',onStart:()=>{clearTimeout(w);if(w)setSt('Status: Playing');if(go)go()}});return true}catch(e){return false}finally{clearTimeout(w)}}
 function noAudio(it){const a=$('#audiofb');if(!a)return;const txt=Array.isArray(it.audio)?it.audio.map((l,i)=>'Speaker '+(it.spk?it.spk[i]:'ABCAB'[i])+': '+l.text).join('\n\n'):it.audio;a.hidden=false;a.querySelector('button').onclick=()=>{a.innerHTML='<div class="txt" style="white-space:pre-wrap">'+esc(txt)+'</div>'}}
 
 /* ---------- rendering ---------- */
-function go(i){token++;clearInterval(rl);clearInterval(itemT);if(micLive)closeMic();rec=null;phase='';document.querySelectorAll('.ov').forEach(o=>o.remove());try{T&&T.stop()}catch(e){}
+function go(i){token++;clearInterval(rl);if(window.PQWave)PQWave.stop();clearInterval(itemT);if(micLive)closeMic();rec=null;phase='';document.querySelectorAll('.ov').forEach(o=>o.remove());try{T&&T.stop()}catch(e){}
  idx=i;const it=ITEMS[i];const app=$('#app');window.scrollTo(0,0);
  const bk=back&&back.idx===i?back:null;back=null;itemEnd=0;
  if(T&&T.prepare)T.prepare(ITEMS.slice(i,i+24).filter(x=>x.audio).slice(0,8).map(x=>x.audio));/* get the next recordings ready */
  if(it&&!bk)draftNow();
  if(!it){document.body.classList.remove('exam');finish();return}
+ markSeen(it);
  document.body.classList.add('exam');
  $('#sec').textContent=it.sec;
  const n=ITEMS.slice(0,i+1).filter(x=>x.type!=='intro').length;$('#qn').textContent=it.type==='intro'?'':'Question '+n+' of '+QN();$('#tprog').style.width=(n/QN()*100)+'%';
@@ -432,12 +483,13 @@ function go(i){token++;clearInterval(rl);clearInterval(itemT);if(micLive)closeMi
  const tk=token,t=it.type;
  if(t==='intro'){app.innerHTML=`<h1>${esc(it.title)}</h1><p class="ins">${esc(it.body)}</p>`;$('#next').textContent='Begin';return}
  let h=`<h2>${NAMES[t]}</h2><p class="ins">${INS[t]}</p>`;
+ const LVID=window.PQLecture?PQLecture.html(it):'';
  const fb=`<div id="audiofb" class="warn" hidden>Audio could not play in this browser. <button class="ghost" type="button">Show the transcript instead</button></div>`;
  if(SPK.includes(t)){
   if(t==='ra'||t==='rts'||t==='pi')h+=`<div class="txt">${esc(it.text)}</div>`;
   if(t==='di')h+=`<div class="txt">${DI_SVG(it.chart)}</div>`;
-  if(it.audio)h+=ABOX+fb;
-  h+=`<div class="rec" style="margin-top:14px"><div class="lbl"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>Recorded answer</div><div class="st" id="rst">Current status: Waiting</div><div class="bar" id="bar"><i id="rb"></i></div>
+  if(it.audio)h+=LVID+ABOX+fb;
+  h+=`<div class="rec" style="margin-top:14px"><div class="lbl"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>Recorded answer</div><div class="st" id="rst">Current status: Waiting</div><div class="bar" id="bar"><i id="rb"></i></div><canvas id="wave" class="wave" hidden aria-hidden="true"></canvas>
    <div id="skipw" hidden><button class="ghost" id="skipb">Skip preparation</button></div>
    <div id="recw" hidden><button id="recb">Open microphone (Space)</button></div>
    <div id="typedw" hidden><div class="warn">Speech dictation isn't available here, so type what you would say while the timer runs. Fluency can't be measured in this mode — use Chrome or Edge on a computer for real speaking practice.</div><textarea id="typed" spellcheck="false" autocomplete="off"></textarea></div></div>`;
@@ -446,12 +498,12 @@ function go(i){token++;clearInterval(rl);clearInterval(itemT);if(micLive)closeMi
   runSpeak(it,tk);return}
  if(t==='swt'||t==='essay'||t==='sst'||t==='wfd'){
   if(t!=='wfd'&&it.text)h+=`<div class="txt" style="white-space:pre-line">${esc(it.text)}</div>`;
-  if(it.audio)h+=ABOX+fb;
+  if(it.audio)h+=LVID+ABOX+fb;
   h+=`<div style="margin-top:16px"><textarea id="ans" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" ${t==='wfd'?'style="min-height:70px"':''}></textarea><div class="wc" id="wc">Total word count: 0</div></div>`;
   app.innerHTML=h;const a=$('#ans');a.oninput=()=>{$('#wc').textContent='Total word count: '+wc(a.value);R[idx]={text:a.value};draftSoon()};R[idx]={text:bk?bk.text:''};if(bk&&bk.text){a.value=bk.text;$('#wc').textContent='Total word count: '+wc(a.value)}
   if(it.time){const end=Date.now()+(bk&&bk.left?bk.left:it.time*1000);itemEnd=end;const tick=()=>{const s=(end-Date.now())/1000;$('#tm').textContent='Time remaining '+fmt(s);if(s<=0&&tk===token){clearInterval(itemT);go(idx+1)}};tick();itemT=setInterval(tick,500)}
   if(it.audio)runAudio(it,tk);return}
- if(it.audio)h+=ABOX+fb+'<div style="height:16px"></div>';
+ if(it.audio)h+=LVID+ABOX+fb+'<div style="height:16px"></div>';
  if(t==='rwfib'||t==='rfib'){
   h+=`<div class="txt">`+it.parts.map((p,k)=>esc(p)+(k<it.ans.length?`<select class="inl" data-k="${k}" aria-label="Blank ${k+1}"><option value=""></option>${(t==='rwfib'?it.opts[k]:it.bank).map(o=>`<option>${esc(o)}</option>`).join('')}</select>`:'')).join('')+`</div>`;
   if(t==='rfib')h+=`<p class="small">Word list: ${it.bank.map(esc).join(' · ')}</p>`}
@@ -474,7 +526,7 @@ function collect(){const it=ITEMS[idx];if(!it)return;const t=it.type,app=$('#app
  if(t==='swt'||t==='essay'||t==='sst'||t==='wfd'){const a=$('#ans');if(a)R[idx]={text:a.value}}
 }
 async function runAudio(it,tk){if(!await wait(['lfib','hiw','lmcm','lmcs','hcs','smw'].includes(it.type)?7:3,'Status: Beginning in',tk))return;setSt('Status: Playing');const b=$('#pb');if(b)b.style.width='0';
- const ok=await play(it.audio);if(tk!==token)return;if(!ok)noAudio(it);setSt(ok?'Status: Completed':'Status: Audio unavailable');if(b)b.style.width='100%'}
+ const ok=await play(it.audio,()=>window.PQLecture&&PQLecture.start());if(tk===token&&window.PQLecture)PQLecture.end();if(tk!==token)return;if(!ok)noAudio(it);setSt(ok?'Status: Completed':'Status: Audio unavailable');if(b)b.style.width='100%'}
 
 /* ---------- speaking engine (mirrors the real test's recorder) ---------- */
 let micLive=false,micStarting=false,readyAt=0,AC=null,onListen=null;
@@ -492,7 +544,7 @@ function closeMic(){micStarting=false;onListen=null;if(D&&micLive){micLive=false
 function whenListening(ms){return new Promise(res=>{if(micLive)return res(true);let done=false;const fin=(ok,code)=>{if(done)return;done=true;res(ok?true:code||false)};onListen=fin;setTimeout(()=>fin(micLive),ms)})}
 async function waitR(sec,label,tk,until){for(let t=sec;t>0;t-=.25){if(tk!==token||(until&&until()))return false;setR(label+' '+Math.ceil(t)+' seconds');await sleep(250)}return tk===token}
 async function runSpeak(it,tk){phase='wait';
- if(it.audio){if(!await wait(3,'Status: Beginning in',tk))return;setSt('Status: Playing');$('#pb').style.width='0';const ok=await play(it.audio);if(tk!==token)return;if(!ok)noAudio(it);
+ if(it.audio){if(!await wait(3,'Status: Beginning in',tk))return;setSt('Status: Playing');$('#pb').style.width='0';const ok=await play(it.audio,()=>window.PQLecture&&PQLecture.start());if(tk===token&&window.PQLecture)PQLecture.end();if(tk!==token)return;if(!ok)noAudio(it);
   try{T&&T.stop()}catch(e){}setSt('Status: Completed');$('#pb').style.width='100%';await sleep(250);if(tk!==token)return}
  if(it.prep){phase='prep';$('#skipw').hidden=false;if(!await waitR(it.prep,'Current status: Beginning in',tk,()=>phase!=='prep'))return}
  if(tk!==token||phase!=='prep'&&phase!=='wait')return;
@@ -516,17 +568,16 @@ async function userRec(){const it=ITEMS[idx],tk=token;
  if(ok===true){beep();beginRec()}
  else if(ok==='not_granted'){beginRec(true)}
  else{armManual(it,tk);setR('The microphone didn\'t start. Press Space to try again',true)}}
-function beginRec(typed){const it=ITEMS[idx];phase='rec';$('#recw').hidden=true;
+function beginRec(typed){const it=ITEMS[idx];if(!typed&&D&&window.PQWave)PQWave.start($('#wave'));phase='rec';$('#recw').hidden=true;
  rec={finals:[],partial:'',t0:performance.now(),last:null,first:null,gaps:[],max:it.rec*1000,typed:!!typed||!D,stopping:false,grace:4000};
  if(rec.typed)showTyped();$('#bar').classList.add('r');
  rl=setInterval(()=>{if(!rec)return;const now=performance.now(),el=now-rec.t0;$('#rb').style.width=Math.min(100,el/rec.max*100)+'%';
   setR('● Current status: Recording',true);
-  if(el>=rec.max)return stopRec('time is up');
-  if(!rec.typed){if(rec.first==null&&el>rec.grace)return stopRec('the microphone closed because no speech was heard in the first 3 seconds');if(rec.last&&now-rec.last>3500)return stopRec('recording stopped after 3 seconds of silence')}},100)}
+  if(el>=rec.max)return stopRec('time is up');},100)}
 function showTyped(){const w=$('#typedw');if(w){w.hidden=false;$('#typed').focus()}}
 function mark(){heard();if(!rec||rec.stopping)return;const n=performance.now();if(rec.first==null)rec.first=n-rec.t0;else{const g=n-rec.last;if(g>1200)rec.gaps.push(g)}rec.last=n}
 function live(){}
-async function stopRec(reason){if(!rec||rec.stopping)return;const r=rec,tk=token,i=idx;r.stopping=true;clearInterval(rl);setR('Current status: Saving…');
+async function stopRec(reason){if(!rec||rec.stopping)return;const r=rec,tk=token,i=idx;r.stopping=true;clearInterval(rl);if(window.PQWave)PQWave.stop();setR('Current status: Saving…');
  if(!r.typed)await closeMic();
  const tb=$('#typed');const text=r.typed?(tb?tb.value:''):(r.finals.join(' ')+' '+r.partial).trim();
  const end=r.last??performance.now();
@@ -812,7 +863,7 @@ const P1=[['pi',1],['ra',6],['rs',10],['di',5],['rl',2],['asq',5],['sgd',2],['rt
 const P2=[['rwfib',5],['mcm',2],['ro',2],['rfib',4],['mcs',2]];
 const P3=[['sst',1],['lmcm',2],['lfib',2],['hcs',2],['lmcs',2],['smw',1],['hiw',2],['wfd',3]];
 const SECT={
- part1:{name:'Part 1: Speaking & Writing',main:['S','W'],sec:SW,plan:P1,mins:'about 76–84 min',body:'Personal Introduction (unscored), Read Aloud, Repeat Sentence, Describe Image, Re-tell Lecture, Answer Short Question, Summarize Group Discussion, Respond to a Situation, Summarize Written Text and Write Essay. The microphone opens on its own after the beep; speak straight away. Three seconds of silence closes it.'},
+ part1:{name:'Part 1: Speaking & Writing',main:['S','W'],sec:SW,plan:P1,mins:'about 76–84 min',body:'Personal Introduction (unscored), Read Aloud, Repeat Sentence, Describe Image, Re-tell Lecture, Answer Short Question, Summarize Group Discussion, Respond to a Situation, Summarize Written Text and Write Essay. The microphone opens on its own after the beep and stays open for the full response time, or until you press Next.'},
  part2:{name:'Part 2: Reading',main:['R'],sec:RD,plan:P2,mins:'30 min',body:'You have 30 minutes for this part. The timer counts down in the top bar; when it reaches zero, the part ends.'},
  part3:{name:'Part 3: Listening',main:['L'],sec:LS,plan:P3,mins:'about 31–39 min',body:'Each recording plays once, a few seconds after the question opens. Use headphones. Summarize Spoken Text has its own 10-minute timer.'}};
 const SECOF=t=>['pi','swt','essay','ra','rs','di','rl','asq','sgd','rts'].includes(t)?SW:['rwfib','mcm','ro','rfib','mcs'].includes(t)?RD:LS;
@@ -826,7 +877,7 @@ function pickFrom(list,n,key){const r=new Set(recentT(key));let pool=shuf(list).
 const GEN={ra:'{"text":"clear passage of 45-58 words in 3 sentences (a fourth is fine), easy to understand at first reading"}',
 rs:'{"audio":"one natural spoken sentence lasting 3-6 seconds, of the kind a student hears at university"}',
 di:'{"title":"title including units","kind":"bar, line, pie, table or process","labels":["bar/line/pie only: 4-7 short labels, at most 12 characters each"],"values":["bar/line/pie only: numbers matching labels; pie values are percentages adding to 100"],"columns":["table only: 2-3 column headings for the numbers"],"rows":[["table only: row label", number, number]],"steps":["process only: 4-6 short stage names, at most 4 words each"]}',
-rl:'{"audio":"part of a lecture lasting about 60-90 seconds (150-200 words), as a friendly lecturer would really say it to first-year students, with one clear main idea and 3-4 simple supporting points"}',
+rl:'{"audio":"an excerpt from a real university lecture as it was actually spoken in class, not read out like a news report: a lecturer talking to students, with contractions, a few natural fillers (‘um’, ‘you know’, ‘right?’, ‘I mean’), a rhetorical question, an aside or self-correction, and signposting (‘So, today...’, ‘Now, the second thing...’, ‘What does that mean for us?’), developing one academic topic with an example or a research finding, lasting 60-90 seconds (160-220 words), pitched at first-year students, with one clear main idea and 3-4 simple supporting points"}',
 asq:'{"audio":"short everyday general-knowledge question (under 15 words) answerable in one word","ans":["accepted answer word in lowercase","an accepted synonym if any"]}',
 sgd:'{"lines":[{"speaker":"A","text":"..."}]} with 6-9 turns among speakers A, B and C, lasting about 2-3 minutes (260-400 words in total), on an everyday question about study or campus life, in natural spoken English, each speaker holding a distinct view',
 rts:'{"text":"a situation of 35-60 words, usually a university or campus scenario, saying what is happening, who the candidate is speaking to, and what they need to achieve, ending with the task question"}',
@@ -837,12 +888,12 @@ mcm:'{"text":"passage of 120-180 words","q":"question","opts":["5 options"],"ans
 ro:'{"sentences":["4-5 sentences in the CORRECT order, forming one coherent paragraph with clear cohesive links such as pronouns and connectors"]}',
 rfib:'{"text":"passage of 60-90 words","blanks":["4 single words exactly as they appear in the text, in order"],"extra":["3 distractor words"]}',
 mcs:'{"text":"passage of 90-140 words","q":"question","opts":["4 options"],"ans":zero-based index of the correct option}',
-sst:'{"audio":"part of a lecture lasting about 60-90 seconds (150-200 words), as a friendly lecturer would really say it to first-year students"}',
-lmcm:'{"audio":"talk of 90-130 words","q":"question","opts":["5 options"],"ans":[zero-based indices of 2-3 correct options]}',
+sst:'{"audio":"an excerpt from a real university lecture as it was actually spoken in class, not read out like a news report: a lecturer talking to students, with contractions, a few natural fillers (‘um’, ‘you know’, ‘right?’, ‘I mean’), a rhetorical question, an aside or self-correction, and signposting (‘So, today...’, ‘Now, the second thing...’, ‘What does that mean for us?’), developing one academic topic with an example or a research finding, lasting 60-90 seconds (160-220 words), pitched at first-year students"}',
+lmcm:'{"audio":"an excerpt from a real university lecture as it was actually spoken in class, not read out like a news report: a lecturer talking to students, with contractions, a few natural fillers (‘um’, ‘you know’, ‘right?’, ‘I mean’), a rhetorical question, an aside or self-correction, and signposting (‘So, today...’, ‘Now, the second thing...’, ‘What does that mean for us?’), developing one academic topic with an example or a research finding, lasting 45-75 seconds (110-180 words)","q":"question","opts":["5 options"],"ans":[zero-based indices of 2-3 correct options]}',
 lfib:'{"audio":"talk of 60-90 words","blanks":["4-5 common single words exactly as they appear in the audio, in order"]}',
-hcs:'{"audio":"talk of 70-110 words","opts":["4 summaries of 1-2 sentences, only one accurate"],"ans":zero-based index}',
-lmcs:'{"audio":"talk of 70-100 words","q":"question","opts":["4 options"],"ans":zero-based index}',
-smw:'{"audio":"talk of 50-80 words with its final 1-3 words REMOVED so it ends mid-sentence","opts":["4 options that could complete it"],"ans":zero-based index of the original ending}',
+hcs:'{"audio":"an excerpt from a real university lecture as it was actually spoken in class, not read out like a news report: a lecturer talking to students, with contractions, a few natural fillers (‘um’, ‘you know’, ‘right?’, ‘I mean’), a rhetorical question, an aside or self-correction, and signposting (‘So, today...’, ‘Now, the second thing...’, ‘What does that mean for us?’), developing one academic topic with an example or a research finding, lasting 40-70 seconds (100-160 words)","opts":["4 summaries of 1-2 sentences, only one accurate"],"ans":zero-based index}',
+lmcs:'{"audio":"an excerpt from a real university lecture as it was actually spoken in class, not read out like a news report: a lecturer talking to students, with contractions, a few natural fillers (‘um’, ‘you know’, ‘right?’, ‘I mean’), a rhetorical question, an aside or self-correction, and signposting (‘So, today...’, ‘Now, the second thing...’, ‘What does that mean for us?’), developing one academic topic with an example or a research finding, lasting 30-55 seconds (80-130 words)","q":"question","opts":["4 options"],"ans":zero-based index}',
+smw:'{"audio":"an excerpt from a real university lecture as it was actually spoken in class, not read out like a news report: a lecturer talking to students, with contractions, a few natural fillers (‘um’, ‘you know’, ‘right?’, ‘I mean’), a rhetorical question, an aside or self-correction, and signposting (‘So, today...’, ‘Now, the second thing...’, ‘What does that mean for us?’), developing one academic topic with an example or a research finding, lasting 25-45 seconds (60-110 words), with its final 1-3 words REMOVED so it ends mid-sentence","opts":["4 options that could complete it"],"ans":zero-based index of the original ending}',
 hiw:'{"audio":"talk of 45-70 words","changes":[{"from":"a single word that appears once in the audio","to":"a different but plausible single word"}]} with 3-4 changes',
 wfd:'{"audio":"one sentence lasting 3-5 seconds when spoken, of the kind a student hears at university"}'};
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -932,7 +983,7 @@ async function genType(t,n){if(t==='pi')return [{type:'pi',sec:SW,prep:25,rec:30
 const lvLine=items=>{if(!LV)return '';const q=items.filter(i=>!['intro','pi','di'].includes(i.type));if(!q.length)return '';const ok=q.filter(i=>LV.check(i,'real').ok).length;
  return `Difficulty check: ${ok} of ${q.length} question${q.length===1?'':'s'} within real exam level (vocabulary, sentence length and word length, against limits measured on Pearson's public samples).`};
 /* several question types in one request: far fewer requests, so a free key's per-minute limit isn't reached */
-const GENW={ra:60,rs:15,di:110,rl:190,asq:25,sgd:360,rts:60,swt:290,essay:45,rwfib:140,mcm:230,ro:100,rfib:110,mcs:170,sst:210,lmcm:180,lfib:100,hcs:220,lmcs:150,smw:90,hiw:90,wfd:15};
+const GENW={ra:60,rs:15,di:110,rl:250,asq:25,sgd:360,rts:60,swt:290,essay:45,rwfib:140,mcm:230,ro:100,rfib:110,mcs:170,sst:260,lmcm:240,lfib:100,hcs:280,lmcs:200,smw:150,hiw:90,wfd:15};
 function genGroups(jobs,max){const o=[];let cur=[],w=0;for(const j of [...jobs].sort((a,b)=>GENW[b.t]*b.n-GENW[a.t]*a.n)){const x=GENW[j.t]*(j.n+SPARE(j.t));if(cur.length&&(w+x>1000||cur.length>=max)){o.push(cur);cur=[];w=0}cur.push(j);w+=x}if(cur.length)o.push(cur);return o}
 async function genMany(jobs){const q=jobs.map(j=>setFor(j.t,j.n));let j=null;
  const p=`Write original PTE Academic practice questions with the real exam's length and style. ${STYLE()}
@@ -970,8 +1021,15 @@ for(const t in (window.BANK||{})){BK[t]=window.BANK[t].map(g=>build(t,g)).filter
 const PI_ITEM=()=>({type:'pi',sec:SW,prep:25,rec:30,text:PI_TEXT});
 function bankPart(k,half){return [secIntro(k),...SECT[k].plan.flatMap(([t,n])=>t==='pi'?[PI_ITEM()]:(BK[t]||[]).slice(half*n,half*n+n))]}
 function bankMock(half){return ['part1','part2','part3'].flatMap(k=>bankPart(k,half))}
-const READY_MOCKS=[{name:'Mock B',items:()=>bankMock(0)},{name:'Mock C',items:()=>bankMock(1)},{name:'Short mock A',items:()=>MOCK}];
-function readyDrill(t,n){const pick=shuf(POOL[t]||[]).slice(0,n);return [{type:'intro',sec:SECOF(t),title:NAMES[t]+' drill',body:INS[t]},...pick.map(x=>t==='ro'?{...x,start:shuf(x.start)}:x)]}
+/* how many sets of a part (or whole mocks) the ready-made questions fill without using any question twice */
+const SETS=k=>Math.max(1,Math.min(...SECT[k].plan.filter(([t])=>t!=='pi').map(([t,n])=>Math.floor((BK[t]||[]).length/n))));
+const MOCKS=Math.min(SETS('part1'),SETS('part2'),SETS('part3'));
+const READY_MOCKS=[...Array(MOCKS)].map((_,h)=>({name:'Mock '+String.fromCharCode(66+h),items:()=>bankMock(h)})).concat([{name:'Short mock A',items:()=>MOCK}]);
+/* every question shown is remembered, so drills give questions not seen before, then the ones seen longest ago */
+function qkey(i){const m=i.text||i.audio||i.correct||i.chart||i.parts||'';return String(window.PQVoice?PQVoice.hash(JSON.stringify(m)):JSON.stringify(m).slice(0,80))}
+var SEEN;function seenMap(){if(!SEEN){try{SEEN=JSON.parse(localStorage.getItem('pte-seen'))||{}}catch(e){SEEN={}}}return SEEN}
+function markSeen(i){if(!i||i.type==='intro'||i.type==='pi')return;seenMap()[qkey(i)]=Date.now();try{localStorage.setItem('pte-seen',JSON.stringify(SEEN))}catch(e){}}
+function readyDrill(t,n){const pick=shuf(POOL[t]||[]).sort((a,b)=>(seenMap()[qkey(a)]||0)-(seenMap()[qkey(b)]||0)).slice(0,n);return [{type:'intro',sec:SECOF(t),title:NAMES[t]+' drill',body:INS[t]},...pick.map(x=>t==='ro'?{...x,start:shuf(x.start)}:x)]}
 
 /* ---------- progress store: private to the page owner ---------- */
 let DBX=null,ATT=[],PLANS={},SET={},EXAM=(d=>{d.setDate(d.getDate()+56);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})(new Date()),ploaded=false,saveWarn='';
@@ -1196,7 +1254,7 @@ function planView(){const app=$('#app'),b=baseline(),left=dayDiff(today(),EXAM);
  bindTabs();bindSettings();
  const T2=plan.tasks||[];
  const go2=(t,ai)=>{if(t.k==='drill'){const n=t.n;ai&&S?startGen(NAMES[t.t]+' drill ('+n+')',[{intro:{type:'intro',sec:SECOF(t.t),title:NAMES[t.t]+' drill',body:INS[t.t]},plan:[[t.t,n]]}],[SK[t.t][0]],'drill'):runItems(NAMES[t.t]+' drill (ready-made)',readyDrill(t.t,n),[SK[t.t][0]],'drill')}
-  else if(t.k==='part'){ai&&S?startGen(SECT[t.p].name+' — AI test',[{intro:secIntro(t.p),plan:SECT[t.p].plan}],SECT[t.p].main,'part',t.p):runItems(SECT[t.p].name+' — ready-made',bankPart(t.p,mocksDone%2),SECT[t.p].main,'part',t.p)}
+  else if(t.k==='part'){ai&&S?startGen(SECT[t.p].name+' — AI test',[{intro:secIntro(t.p),plan:SECT[t.p].plan}],SECT[t.p].main,'part',t.p):runItems(SECT[t.p].name+' — ready-made',bankPart(t.p,mocksDone%SETS(t.p)),SECT[t.p].main,'part',t.p)}
   else{if(ai&&S)startGen('Full mock test — AI',['part1','part2','part3'].map(k=>({intro:secIntro(k),plan:SECT[k].plan})),null,'mock');else{const m=READY_MOCKS[mocksDone%READY_MOCKS.length];runItems(m.name,m.items(),null,'mock')}}};
  app.querySelectorAll('[data-ta]').forEach(x=>x.onclick=()=>go2(T2[+x.dataset.ta],true));
  app.querySelectorAll('[data-tr]').forEach(x=>x.onclick=()=>go2(T2[+x.dataset.tr],false));
@@ -1237,16 +1295,46 @@ function insightsView(){const W=weights(),avg=typeAvgs(ATT.filter(a=>Array.isArr
  const mr=$('#mkr');if(mr)mr.onclick=async()=>{MARK={...MARK,notes:{},ts:Date.now()};await put('settings/marking',MARK);insightsView()};
  $('#app').querySelectorAll('[data-dr]').forEach(b=>b.onclick=()=>{const t=b.dataset.dr,n=QTY[t]||5;S?startGen(NAMES[t]+' drill ('+n+')',[{intro:{type:'intro',sec:SECOF(t),title:NAMES[t]+' drill',body:INS[t]},plan:[[t,n]]}],[SK[t][0]],'drill'):runItems(NAMES[t]+' drill (ready-made)',readyDrill(t,n),[SK[t][0]],'drill')})}
 
+/* ---------- study guide: what to do in each part and each question type (text in study.js) ---------- */
+function studyView(){const G=window.STUDY;if(!G){$('#app').innerHTML=TABS()+'<h1>Study guide</h1><p class="ins">The guide could not be loaded.</p>';return}
+ const W=weights(),share={};for(const s in W)W[s].forEach(r=>share[r.t]=(share[r.t]||0)+r.w/4);
+ const pct=x=>x>0&&x<.005?'<1':Math.round(x*100),ul=(l,cls)=>`<ul class="${cls}">${l.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>`;
+ const skc=t=>(SK[t]||[]).map(k=>`<span class="sg-sk" style="--cc:var(--c-${k})">${SKN[k]}</span>`).join('');
+ const part=(k,i)=>{const P=SECT[k],g=G.parts[k],types=P.plan.map(([t])=>t),scored=types.filter(t=>t!=='pi').sort((a,b)=>(share[b]||0)-(share[a]||0)),top=scored.slice(0,3),mx=share[scored[0]]||1;
+  const cards=types.map(t=>{const d=G.types[t];if(!d)return '';const hot=top.includes(t);
+   return `<details class="sg-q${hot?' hot':''}" id="sg-${t}"><summary><span class="sg-qh"><b>${esc(NAMES[t])}</b>${hot?'<span class="sg-badge">Big marks</span>':''}</span><span class="sg-goal">${esc(d.goal)}</span><span class="sg-meta"><span class="sg-time">${esc(d.time)}</span>${t==='pi'?'<span class="sg-sk">Not scored</span>':skc(t)}${N_T[t]?`<span class="sg-n">${N_T[t]} in a test</span>`:''}${share[t]?`<span class="sg-n">${pct(share[t])}% of your overall score</span>`:''}</span></summary>
+    <div class="sg-body"><div class="sg-box do"><h4>How to do it</h4><ol>${d.do.map(x=>'<li>'+esc(x)+'</li>').join('')}</ol></div>
+    <div class="sg-box look"><h4>What to look and listen for</h4>${ul(d.look,'')}</div>
+    <div class="sg-box care"><h4>Be careful</h4>${ul(d.care,'')}</div>
+    ${t==='pi'?'':`<button class="ghost" data-dr="${t}">Practise ${esc(NAMES[t])}</button>`}</div></details>`}).join('');
+  return `<section class="isec sg-part" id="sg-${k}" style="--cc:var(--c-${P.main[0]})"><div class="ih"><h2>${esc(P.name)}</h2><span class="ist">${esc(P.mins)} · ${P.main.map(x=>SKN[x]).join(' & ')}</span></div>
+   <p class="sg-lead">${esc(g.lead)}</p>
+   <div class="sg-split"><div class="sg-top"><h3>Where the marks are</h3><p class="small">The question types in this part that are worth the most of your overall score.</p>
+    ${scored.slice(0,5).map((t,j)=>`<a class="tp" href="#sg-${t}" data-open="${t}"><span class="tr">${j+1}</span><b>${esc(NAMES[t])}</b><span class="iwb"><i style="width:${(share[t]||0)/mx*100}%"></i></span><span class="tw">${pct(share[t]||0)}%</span></a>`).join('')}</div>
+    <div class="sg-tips"><h3>Tips for this part</h3>${ul(g.tips,'sg-tl')}</div></div>
+   <h3 class="sg-h3">Question types <button class="ghost sg-all" data-all="${k}">Open all</button></h3><div class="sg-qs">${cards}</div></section>`};
+ $('#app').innerHTML=TABS()+`<div class="ins2 sg"><h1>Study guide</h1>
+  <p class="ins">What to do in every question type, what to look for and what to be careful about. The "Big marks" questions are the three in each part worth the most, so they're the best places to spend your practice time.</p>
+  <nav class="sg-nav">${Object.keys(SECT).map(k=>`<a href="#sg-${k}" style="--cc:var(--c-${SECT[k].main[0]})">${esc(SECT[k].name.replace(/^Part \d: /,''))}</a>`).join('')}</nav>
+  <section class="isec sg-rules"><h2>Golden rules for the whole test</h2><div class="sg-rg">${G.rules.map((r,i)=>`<div class="sg-rule"><span class="tr">${i+1}</span><div><b>${esc(r.t)}</b><p>${esc(r.d)}</p></div></div>`).join('')}</div></section>
+  ${Object.keys(SECT).map(part).join('')}
+  <p class="small">Mark shares come from the same estimates as Score insights. Pearson doesn't publish exact weights.</p></div>`;
+ const app=$('#app');
+ app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;home()});
+ app.querySelectorAll('.sg-nav a,[data-open]').forEach(a=>a.onclick=e=>{e.preventDefault();const el=document.querySelector(a.getAttribute('href'));if(!el)return;if(el.tagName==='DETAILS')el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})});
+ app.querySelectorAll('[data-all]').forEach(b=>b.onclick=()=>{const qs=[...document.querySelectorAll('#sg-'+b.dataset.all+' details')],open=!qs.every(d=>d.open);qs.forEach(d=>d.open=open);b.textContent=open?'Close all':'Open all'});
+ app.querySelectorAll('[data-dr]').forEach(b=>b.onclick=()=>{const t=b.dataset.dr,n=QTY[t]||5;S?startGen(NAMES[t]+' drill ('+n+')',[{intro:{type:'intro',sec:SECOF(t),title:NAMES[t]+' drill',body:INS[t]},plan:[[t,n]]}],[SK[t][0]],'drill'):runItems(NAMES[t]+' drill (ready-made)',readyDrill(t,n),[SK[t][0]],'drill')})}
+
 /* ---------- home: My plan / Practice library ---------- */
 let tab='plan';
-const TABS=()=>`<div class="tabs" role="tablist"><button role="tab" aria-selected="${tab==='plan'}" data-tab="plan">My plan</button><button role="tab" aria-selected="${tab==='lib'}" data-tab="lib">Practice library</button><button role="tab" aria-selected="${tab==='ins'}" data-tab="ins">Score insights</button></div>`;
+const TABS=()=>`<div class="tabs" role="tablist"><button role="tab" aria-selected="${tab==='plan'}" data-tab="plan">My plan</button><button role="tab" aria-selected="${tab==='lib'}" data-tab="lib">Practice library</button><button role="tab" aria-selected="${tab==='ins'}" data-tab="ins">Score insights</button><button role="tab" aria-selected="${tab==='study'}" data-tab="study">Study</button></div>`;
 function home(){if(idx>=0&&ITEMS[idx]){collect();draftNow()}document.body.classList.remove('exam');token++;clearInterval(secT);clearInterval(itemT);clearInterval(rl);if(micLive)closeMic();rec=null;idx=-1;phase='';try{T&&T.stop()}catch(e){}
  $('#sec').textContent='';$('#tprog').style.width='0';xpPill();$('#qn').textContent='';$('#tm').textContent='';$('#next').hidden=true;$('#exit').hidden=true;$('#note').textContent='';
- if(tab==='plan'){if(!ploaded)$('#app').innerHTML=TABS()+'<h1>Loading your progress…</h1><p class="ins">This takes a moment the first time.</p>';else planView()}else if(tab==='ins'){if(!ploaded)$('#app').innerHTML=TABS()+'<h1>Loading your progress…</h1>';else insightsView()}else libView();
+ if(tab==='plan'){if(!ploaded)$('#app').innerHTML=TABS()+'<h1>Loading your progress…</h1><p class="ins">This takes a moment the first time.</p>';else planView()}else if(tab==='ins'){if(!ploaded)$('#app').innerHTML=TABS()+'<h1>Loading your progress…</h1>';else insightsView()}else if(tab==='study')studyView();else libView();
  $('#app').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;home()})}
 function libView(){const cnt=p=>p.reduce((a,x)=>a+x[1],0),total=cnt(P1)+cnt(P2)+cnt(P3);
  $('#app').innerHTML=TABS()+`<div class="lib"><h1>Practice library</h1>
- <p class="ins">Everything behaves like the real test: the same three parts, real question counts and timings, a microphone that opens on a beep and closes after 3 seconds of silence, recordings that play once, and no going back. "New AI" writes brand-new questions each time; ready-made sets start instantly. Everything you finish counts towards your plan.</p>
+ <p class="ins">Everything behaves like the real test: the same three parts, real question counts and timings, a microphone that opens on a beep and stays open for the full response time, recordings that play once, and no going back. "New AI" writes brand-new questions each time; ready-made sets start instantly. Everything you finish counts towards your plan.</p>
  <div class="grid2">
   <div class="chk"><b>Headset check</b><p>You should hear a short sentence.</p><button class="ghost" id="tt">Play audio</button> <span class="small" id="ttr"></span><div class="small" id="vst" role="status" style="margin-top:8px"></div><button class="ghost" id="vin" hidden style="margin-top:6px">Get natural voices</button></div>
   <div class="chk"><b>Microphone check</b><p>Press Start, say "testing one two three", then Stop.</p><button class="ghost" id="mt">Start</button><div class="live" id="mtr"></div></div>
@@ -1257,7 +1345,7 @@ function libView(){const cnt=p=>p.reduce((a,x)=>a+x[1],0),total=cnt(P1)+cnt(P2)+
   ${READY_MOCKS.map((m,i)=>`<div class="chk pm"><b>${esc(m.name)}</b><p>${m.items().filter(x=>x.type!=='intro').length} questions, ready-made.</p><button class="ghost" data-rm="${i}">Start</button></div>`).join('')}</div>
  <h2>Part tests</h2>
  <div class="grid2">${Object.entries(SECT).map(([k,s])=>`<div class="chk ${'p'+k.slice(-1)}"><b>${esc(s.name)}</b><p>${cnt(s.plan)} questions · ${esc(s.mins)}</p>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button data-ai="${k}">New AI</button><button class="ghost" data-ready="${k}" data-h="0">Set 1</button><button class="ghost" data-ready="${k}" data-h="1">Set 2</button></div></div>`).join('')}</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button data-ai="${k}">New AI</button>${[...Array(SETS(k))].map((_,h)=>`<button class="ghost" data-ready="${k}" data-h="${h}">Set ${h+1}</button>`).join('')}</div></div>`).join('')}</div>
  <h2>Question-type drill</h2>
  <p class="ins">One question type several times in a row, with real timings.</p>
  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><select id="dt" aria-label="Question type">${Object.values(SECT).map(s=>`<optgroup label="${esc(s.name)}">${s.plan.filter(x=>x[0]!=='pi').map(x=>`<option value="${x[0]}">${esc(NAMES[x[0]])} (${(POOL[x[0]]||[]).length} ready-made)</option>`).join('')}</optgroup>`).join('')}</select>

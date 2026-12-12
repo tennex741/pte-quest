@@ -58,11 +58,15 @@ The app uses whichever key is there. If you fill in both, it uses Claude unless 
 ## What's inside
 
 **Tests**
-- Full mock tests: a new AI-written mock every time (66 questions, all 22 question types, about 2 hours) and three ready-made mocks (two full-length, one short) that start instantly.
-- Part tests for Speaking & Writing, Reading and Listening, AI-written or ready-made.
-- Drills for any single question type, with real timings.
+- Full mock tests: a new AI-written mock every time (66 questions, all 22 question types, about 2 hours) and six ready-made mocks (five full-length, one short) that start instantly. No question appears in more than one ready-made mock.
+- Part tests for Speaking & Writing, Reading and Listening, AI-written or ready-made (5 to 9 ready-made sets each).
+- Drills for any single question type, with real timings. Drills give you questions you haven't seen yet first, then the ones you saw longest ago.
+- About 500 ready-made questions: at least 17 of every type.
+- A Study tab: golden rules for the test, where the marks are in each part, and for every question type how to do it, what to look and listen for, and what to be careful about.
 - Covers the current test format, including Summarize Group Discussion and Respond to a Situation.
-- Test screens switch to a plain, exam-style layout so the real test feels familiar. The microphone opens at the beep and closes after 3 seconds of silence, recordings play once, and there is no going back.
+- Test screens switch to a plain, exam-style layout so the real test feels familiar. The microphone opens at the beep and stays open for the full response time (or until you press Next), recordings play once, and there is no going back.
+- Lectures play as a lecture video: a lecturer talking in a teaching room, filmed with wide shots and close-ups. Nothing is written in the video, so it gives no help with the answers.
+- While you speak, a live voice wave under the recorder shows that the microphone is hearing you.
 
 **Difficulty**
 - Every question is measured for uncommon words, sentence length and word length. The limits were set by measuring Pearson's public PTE Academic samples, so "real exam level" means no harder than most of them. All ready-made questions are within it.
@@ -72,6 +76,10 @@ The app uses whichever key is there. If you fill in both, it uses Claude unless 
 - The meter can't judge everything. It doesn't measure how difficult an idea is, and for reading passages and lectures, where Pearson publishes few samples, it uses limits close to those for Read Aloud.
 
 **Voices**
+- On Windows the app opens in Microsoft Edge (if installed), whose natural voices sound like real people and have the accents the real test uses: Australian, British, American, Indian, Irish, Canadian, New Zealand, South African and more. Each question gets a different accent, and each speaker in a discussion a different person. `OPEN_BROWSER=default` in `.env` uses your default browser instead, and setting `pte-voice` to `app` in the browser's local storage turns the accents off.
+- With a Gemini key (saved in the app or as GEMINI_API_KEY in `.env`), Gemini reads the recordings instead. It uses Gemini's speech model (gemini-3.8-flash-tts) and voices from Gemini's voice library with different English accents. Gemini is told to sound like a lecturer talking to a class, or students in a discussion, not a news reader. Each recording is made once and kept in the browser, so doing a question again uses none of your Gemini allowance. If Gemini can't speak (its daily limit is reached, or you're offline), Edge's accents and then the app's own voices take over, so a test never stops. Setting `pte-voice` to `edge` turns Gemini's voices off.
+- In other browsers, or if Edge's voices aren't available (they need the internet), the app's own voices below are used.
+- Ready-made lectures are written as lecturers actually speak in class, with the odd "so", "right?" or "um", not read out like the news.
 - Ready-made tests use natural recordings that come with the app, with British and American women and men. Group discussions have a different person for each speaker.
 - AI-written questions are read by the same natural voices, running on your own computer. They are paced towards 150 words a minute, close to a real lecturer. The app offers the voice once: a free download of about 350 MB, kept in your `.pte-quest` folder, with no limits and nothing sent to the internet. You can also get it from the headset check in the Practice library.
 - Recordings are prepared while you answer earlier questions, so they start on time. On a slow computer a long lecture may need a moment ("Preparing the recording"). It uses about 1 GB of memory while it runs and gives it back when idle.
@@ -152,7 +160,7 @@ Scores from Claude and Gemini can differ a little. Stay with one to compare your
 
 - Scores are estimates to guide practice. They are not official PTE scores. Pearson doesn't publish how trait points become a score from 10 to 90, the overall score here is the average of the skills (Pearson says its own is not an average), and Pearson's own pronunciation and fluency engine can't be reproduced exactly: the app estimates those traits from the speech transcript.
 - Speech recognition in Chrome and Edge sends your audio to the browser maker's speech service to turn it into text.
-- The natural voices are computer-made (Kokoro, Apache-2.0 licence; its pronunciation uses eSpeak NG). They are British and American: there is no Australian one, and the real test uses recordings of real people.
+- The natural voices are computer-made (Kokoro, Apache-2.0 licence; its pronunciation uses eSpeak NG). They are British and American: there is no Australian one, and the real test uses recordings of real people. Edge's accent voices are Microsoft's, used through the browser's own speech feature; no Microsoft audio is stored in this project.
 - Other websites open in your browser cannot use the app's server, your key in `.env` or your saved results.
 - Speech recognition only works on `localhost` or over HTTPS. If you run the server for other devices on your network (`HOST=0.0.0.0`), anyone on that network can use your API key, and their browsers will need HTTPS for the microphone.
 
@@ -162,6 +170,11 @@ Scores from Claude and Gemini can differ a little. Stay with one to compare your
 server.js              Static file server, /api/ai proxy and saved results (no dependencies)
 public/index.html      The app
 public/bank.js         Ready-made questions for the ready-made mocks and drills
+public/bank2.js        More ready-made questions (Mocks D to F and more drill questions)
+public/lecture.js      The lecture video for lecture questions
+public/wave.js         The live voice wave while recording
+public/study.js        The Study tab's guide to every part and question type
+public/gemini-voice.js Gemini's natural voices with accents, when the AI key is a Gemini key
 public/providers.js    How to call Claude and Gemini (used by the server and the page)
 public/voice.js        Plays recordings and the natural voice (voice-worker.js runs it)
 public/audio/          Recordings of the ready-made questions

@@ -315,12 +315,23 @@
     }
   };
 
+  // Gemini's natural voices, when the app's key is a Gemini key (see gemini-voice.js)
+  const gemini = window.PQGeminiVoice ? window.PQGeminiVoice.create(async () => {
+    const s = await hasServer();
+    if (s) return s === 'gemini' ? { server: true } : null;
+    const key = getItem(KEY_STORE.gemini);
+    return savedProvider() === 'gemini' && key ? { key } : null;
+  }) : null;
+
   function makeTTS() {
     const ss = window.speechSynthesis || null;
     if (!ss && !natural) return null;
-    let voices = [], stateCb = null, stopped = false;
+    let voices = [], accents = [], stateCb = null, stopped = false;
     if (ss) {
-      const load = () => { voices = ss.getVoices().filter((v) => /^en[-_]/i.test(v.lang)); };
+      const load = () => {
+        voices = ss.getVoices().filter((v) => /^en[-_]/i.test(v.lang));
+        accents = voices.filter((v) => /\bNatural\b|Neural/i.test(v.name) && !/multilingual/i.test(v.name));
+      };
       load();
       ss.onvoiceschanged = load;
     }
@@ -345,6 +356,69 @@
       u.onerror = (e) => finish({ code: e.error === 'interrupted' || e.error === 'canceled' ? 'viewer_stopped' : 'unavailable' });
       ss.speak(u);
     });
+    /* Accents. Microsoft's neural voices (in Edge, and Windows 11's natural voices) sound like real people talking,
+       and cover the accents the real test uses: Australian, British, American, Indian, Irish, Canadian, New Zealand,
+       South African and more. When the browser has them they read every recording, a different accent from one
+       question to the next and a different person for each speaker in a discussion. Elsewhere the app's own voices
+       are used. Turn off with localStorage 'pte-voice' = 'app'. */
+    const FEMALE = /\b(Natasha|Annette|Carly|Elsie|Freya|Joanne|Kim|Tina|Sonia|Libby|Maisie|Bella|Hollie|Abbie|Olivia|Ethel|Mia|Neerja|Ananya|Aashi|Kavya|Emily|Clara|Molly|Leah|Luna|Aria|Jenny|Ana|Michelle|Ava|Emma|Ashley|Cora|Elizabeth|Jane|Nancy|Sara|Amber|Rosa|Yan|Asilia|Ezinne|Imani|Sam|Evelyn|Hazel|Susan|Catherine|Heera|Linda|Zira)\b/i;
+    const MALE = /\b(William|Darren|Duncan|Ken|Neil|Tim|Ryan|Thomas|Alfie|Elliot|Ethan|Noah|Oliver|Prabhat|Aarav|Kunal|Rehaan|Connor|Liam|Mitchell|Luke|Wayne|Guy|Christopher|Eric|Roger|Steffan|Andrew|Brian|Davis|Jacob|Jason|Tony|Brandon|Chilemba|Abeo|Elimu|James|Kai|George|Ravi|Richard|Sean|David|Mark)\b/i;
+    const genderOf = (v) => (FEMALE.test(v.name) ? 'f' : MALE.test(v.name) ? 'm' : '');
+    const useAccents = () => { try { return localStorage.getItem('pte-voice') !== 'app'; } catch (e) { return true; } };
+    const hashText = (t) => (window.PQVoice ? window.PQVoice.hash(t) : [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7));
+    function accentCast(input) {
+      if (!ss || !accents.length || !useAccents()) return null;
+      const lines = Array.isArray(input) ? input : [{ text: input }];
+      const h = hashText(lines.map((l) => l.text).join('|')), names = [...new Set(lines.map((l) => l.voice || ''))];
+      const langs = [...new Set(accents.map((v) => v.lang))].sort(), used = new Set(), out = {};
+      names.forEach((n, i) => {
+        const lang = langs[(h + i * 3) % langs.length];
+        let pool = accents.filter((v) => v.lang === lang && !used.has(v));
+        if (!pool.length) pool = accents.filter((v) => !used.has(v));
+        if (!pool.length) pool = accents;
+        const v = pool[(Math.floor(h / 7) + i) % pool.length];
+        used.add(v);
+        out[n] = v;
+      });
+      return out;
+    }
+    window.PQAccent = {
+      available: () => !!(ss && accents.length && useAccents()) || !!(gemini && gemini.enabled()),
+      speakerFor(input) { const g = gemini && gemini.speakerFor(input); if (g) return g; const c = accentCast(input); if (!c) return null; const v = Object.values(c)[0]; return { name: v.name, lang: v.lang, gender: genderOf(v) }; }
+    };
+    // one piece with a neural voice; reports how far it has got, and fails fast when the voice can't start (offline)
+    const sayAccent = (text, v, rate, onChar) => new Promise((resolve, reject) => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.voice = v; u.lang = v.lang; u.rate = rate;
+      keep.add(u);
+      let done = false, began = false;
+      const finish = (err) => { if (done) return; done = true; clearTimeout(guard); clearTimeout(startGuard); keep.delete(u); err ? reject(err) : resolve(); };
+      const guard = setTimeout(() => finish(), 8000 + text.split(/\s+/).length * 700);
+      const startGuard = setTimeout(() => { if (!began) { try { ss.cancel(); } catch (e) { /* fine */ } finish({ code: 'unavailable' }); } }, 9000);
+      u.onstart = () => { began = true; };
+      u.onboundary = (e) => { began = true; if (onChar) onChar(e.charIndex || 0); };
+      u.onend = () => finish();
+      u.onerror = (e) => finish({ code: e.error === 'interrupted' || e.error === 'canceled' ? 'viewer_stopped' : 'unavailable' });
+      ss.speak(u);
+    });
+    async function accentSpeak(input, cast, opts) {
+      const lines = (Array.isArray(input) ? input : [{ text: input }]).map((l) => ({ text: String(l.text || ''), voice: l.voice || '' }));
+      const pieces = window.PQVoice ? (t) => window.PQVoice.pieces(t, 200) : (t) => [t];
+      const all = lines.map((l) => ({ v: cast[l.voice] || Object.values(cast)[0], parts: pieces(l.text) }));
+      const total = all.reduce((n, l) => n + l.parts.reduce((m, p) => m + p.length, 0), 0) || 1;
+      let doneChars = 0, started = false;
+      const tell = (c) => { try { window.dispatchEvent(new CustomEvent('pq-speech', { detail: { f: Math.min(1, (doneChars + c) / total) } })); } catch (e) { /* old browser */ } };
+      for (let i = 0; i < all.length; i++) {
+        for (const p of all[i].parts) {
+          if (stopped) throw { code: 'viewer_stopped' };
+          if (!started) { started = true; if (opts.onStart) opts.onStart('accent'); }
+          await sayAccent(p, all[i].v, 0.97, tell);
+          doneChars += p.length;
+          tell(0);
+        }
+        if (i < all.length - 1) await new Promise((f) => setTimeout(f, 450)); // a breath between speakers
+      }
+    }
     async function browserSpeak(input, opts) {
       if (!ss) throw { code: 'unavailable' };
       const lines = (Array.isArray(input) ? input : [{ text: input, voice: opts.voice }]).map((l) => ({ ...l, voice: l.voice || '' }));
@@ -365,6 +439,19 @@
         stopped = false;
         if (stateCb) stateCb({ state: 'speaking' });
         try {
+          if (gemini) {
+            try { await gemini.speak(input, opts); return; } catch (e) {
+              if (stopped || (e && e.code === 'viewer_stopped')) throw e;
+              if (e && e.code !== 'no_key') console.warn('Gemini voice unavailable, using another voice:', e.message || e.code);
+            }
+          }
+          const cast = accentCast(input);
+          if (cast) {
+            try { await accentSpeak(input, cast, opts); return; } catch (e) {
+              if (stopped || (e && e.code === 'viewer_stopped')) throw e;
+              accents = []; // this browser's neural voices don't work right now (offline?): use the app's voices
+            }
+          }
           if (natural) {
             try { await natural.speak(input, { onStart: opts.onStart }); return; } catch (e) {
               if (!e || e.code !== 'no_voice') throw e;
@@ -377,8 +464,8 @@
           if (stateCb) stateCb({ state: 'idle', reason: stopped ? 'viewer_stopped' : 'completed' });
         }
       },
-      stop() { stopped = true; if (natural) natural.stop(); if (ss && (ss.speaking || ss.pending)) ss.cancel(); },
-      prepare(list) { if (natural) natural.prepare(list).catch(() => {}); },
+      stop() { stopped = true; if (gemini) gemini.stop(); if (natural) natural.stop(); if (ss && (ss.speaking || ss.pending)) ss.cancel(); },
+      prepare(list) { if (gemini && gemini.enabled()) { gemini.prepare(list); return; } if (natural && !(accents.length && useAccents())) natural.prepare(list).catch(() => {}); },
       warm() { if (natural) natural.warm(); },
       pause() { if (ss) ss.pause(); },
       resume() { if (ss) ss.resume(); },

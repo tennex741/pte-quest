@@ -291,6 +291,28 @@ async function askAI(req, res) {
   }
 }
 
+// Gemini's natural voices (gemini-voice.js) when the Gemini key is in .env: the page can't see the key, so the
+// server passes on the two calls it needs, the voice list and a request to speak a piece of text.
+async function geminiTTS(req, res) {
+  if (!API_KEY || PROVIDER !== 'gemini') return send(res, 503, { error: 'The server has no Gemini key.' });
+  let body;
+  try { body = JSON.parse(await readBody(req)); } catch (e) { return send(res, 400, { error: 'Bad request body.' }); }
+  let url, init = { headers: { 'x-goog-api-key': API_KEY } };
+  if (body.op === 'voices') {
+    url = BASE_URL + '/v1beta/voices?' + String(body.query || '').replace(/[^\w=&.,-]/g, '');
+  } else if (body.op === 'speak' && /^gemini-[\w.-]*tts$/.test(String(body.model || '')) && body.body && typeof body.body === 'object') {
+    url = BASE_URL + '/v1beta/models/' + body.model + ':generateContent';
+    init = { method: 'POST', headers: { ...init.headers, 'content-type': 'application/json' }, body: JSON.stringify(body.body) };
+  } else return send(res, 400, { error: 'Unknown request.' });
+  try {
+    const r = await fetch(url, { ...init, signal: AbortSignal.timeout(120000) });
+    res.writeHead(r.status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(Buffer.from(await r.arrayBuffer()));
+  } catch (e) {
+    send(res, 502, { error: 'Could not reach Gemini: ' + e.message });
+  }
+}
+
 function serveStatic(req, res) {
   let p;
   try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch (e) { return send(res, 400, 'Bad path', 'text/plain'); }
@@ -320,14 +342,27 @@ const server = http.createServer(async (req, res) => {
     if (!sameOrigin(req)) return send(res, 403, { error: 'Requests from other websites are not allowed.' });
     return askAI(req, res);
   }
+  if (url === '/api/gemini-tts') {
+    if (req.method !== 'POST') return send(res, 405, { error: 'Use POST.' });
+    if (!sameOrigin(req)) return send(res, 403, { error: 'Requests from other websites are not allowed.' });
+    return geminiTTS(req, res);
+  }
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
   serveStatic(req, res);
 });
 
-// Open the app in the default browser when started from a terminal (OPEN_BROWSER=no turns this off).
+// Open the app when started from a terminal (OPEN_BROWSER=no turns this off). On Windows it opens in Microsoft Edge
+// when Edge is installed, because only Edge has the natural, human-sounding voices with Australian, British, Indian,
+// American and other accents that the listening questions use (OPEN_BROWSER=default uses the default browser).
+function edgePath() {
+  if (process.platform !== 'win32' || /^default$/i.test(env('OPEN_BROWSER'))) return '';
+  const dirs = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, process.env.LOCALAPPDATA].filter(Boolean);
+  return dirs.map((d) => path.join(d, 'Microsoft', 'Edge', 'Application', 'msedge.exe')).find((f) => fs.existsSync(f)) || '';
+}
 function openBrowser(url) {
   if (!process.stdout.isTTY || /^(0|no|off|false)$/i.test(env('OPEN_BROWSER'))) return;
-  const [cmd, args] = process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
+  const edge = edgePath();
+  const [cmd, args] = edge ? [edge, [url]] : process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
     : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
   spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => { /* no browser: the address is printed */ }).unref();
 }
