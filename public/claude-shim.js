@@ -366,11 +366,18 @@
     const genderOf = (v) => (FEMALE.test(v.name) ? 'f' : MALE.test(v.name) ? 'm' : '');
     const useAccents = () => { try { return localStorage.getItem('pte-voice') !== 'app'; } catch (e) { return true; } };
     const hashText = (t) => (window.PQVoice ? window.PQVoice.hash(t) : [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7));
+    // A lecture is one long recording: it's read by an American, British or Australian voice, like a lecturer at a
+    // university in the US, UK or Australia, and a little slower (about 145 words a minute, the pace lecture
+    // recordings are measured at, against about 165 for these voices' normal speed).
+    const isLecture = (input) => !Array.isArray(input) && String(input).split(/\s+/).length > 40;
+    const LECTURE_LANGS = /^en-(US|GB|AU)$/i;
     function accentCast(input) {
       if (!ss || !accents.length || !useAccents()) return null;
       const lines = Array.isArray(input) ? input : [{ text: input }];
       const h = hashText(lines.map((l) => l.text).join('|')), names = [...new Set(lines.map((l) => l.voice || ''))];
-      const langs = [...new Set(accents.map((v) => v.lang))].sort(), used = new Set(), out = {};
+      let langs = [...new Set(accents.map((v) => v.lang))].sort();
+      if (isLecture(input) && langs.some((l) => LECTURE_LANGS.test(l))) langs = langs.filter((l) => LECTURE_LANGS.test(l));
+      const used = new Set(), out = {};
       names.forEach((n, i) => {
         const lang = langs[(h + i * 3) % langs.length];
         let pool = accents.filter((v) => v.lang === lang && !used.has(v));
@@ -407,12 +414,13 @@
       const all = lines.map((l) => ({ v: cast[l.voice] || Object.values(cast)[0], parts: pieces(l.text) }));
       const total = all.reduce((n, l) => n + l.parts.reduce((m, p) => m + p.length, 0), 0) || 1;
       let doneChars = 0, started = false;
+      const rate = isLecture(input) ? 0.9 : 0.97;
       const tell = (c) => { try { window.dispatchEvent(new CustomEvent('pq-speech', { detail: { f: Math.min(1, (doneChars + c) / total) } })); } catch (e) { /* old browser */ } };
       for (let i = 0; i < all.length; i++) {
         for (const p of all[i].parts) {
           if (stopped) throw { code: 'viewer_stopped' };
           if (!started) { started = true; if (opts.onStart) opts.onStart('accent'); }
-          await sayAccent(p, all[i].v, 0.97, tell);
+          await sayAccent(p, all[i].v, rate, tell);
           doneChars += p.length;
           tell(0);
         }

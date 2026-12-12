@@ -15,12 +15,26 @@
   const LANGS = ['en-AU', 'en-GB', 'en-US', 'en-IN', 'en-IE', 'en-CA', 'en-NZ', 'en-ZA'];
   // the speech models' own voices, used when the voice library can't be read (no accent information)
   const PREBUILT = ['Zephyr', 'Puck', 'Charon', 'Kore', 'Fenrir', 'Leda', 'Orus', 'Aoede', 'Callirrhoe', 'Autonoe', 'Enceladus', 'Iapetus', 'Umbriel', 'Algieba', 'Despina', 'Erinome', 'Algenib', 'Rasalgethi', 'Laomedeia', 'Achernar', 'Alnilam', 'Schedar', 'Gacrux', 'Pulcherrima', 'Achird', 'Zubenelgenubi', 'Vindemiatrix', 'Sadachbia', 'Sadaltager', 'Sulafat'];
+  // How a lecture is delivered. Lecture recordings are measured at about 145 words a minute, slower than radio and
+  // much slower than conversation. The accent comes from the voice chosen (American, British or Australian), so the
+  // style describes only the delivery, as Google's guide advises; each accent gets a delivery typical of lecturers there.
+  const LECTURE = 'Delivering a live university lecture to a hall of students, unscripted, at a measured lecture pace of about 145 words per minute. ' +
+    'Explaining ideas, not reading them out: a short pause after each key point, stress on the key terms and numbers, a natural rise on rhetorical questions, ' +
+    'and the asides spoken a little faster and more quietly. Not a news reader, not an audiobook narrator.';
+  const LECTURE_BY = [
+    [/americ|\bUS\b|en-US/i, ' Energetic and engaging, like a popular professor at an American university.'],
+    [/brit|english|\bGB\b|\bUK\b|en-GB/i, ' Thoughtful and articulate, with a touch of dry humour, like a lecturer at a British university.'],
+    [/austral|\bAU\b|en-AU/i, ' Relaxed, friendly and down to earth, like a lecturer at an Australian university.']
+  ];
+  const LECTURE_ACCENT = /americ|brit|english|austral|^(US|GB|UK|AU)$|en-(US|GB|AU)/i;
+  // voices whose library description suits a lecturer
+  const TEACHER = /lectur|educat|teach|professor|academic|knowledg|informat|explain|narrat|mature|clear|authorit|calm|warm/i;
   const STYLE = {
-    talk: 'A university lecturer talking naturally to a class of students: relaxed, warm and conversational, at a natural speaking pace, with natural pauses. Not a news reader.',
+    talk: LECTURE,
     short: 'Someone speaking naturally on a university campus, at a normal conversational pace.',
     group: 'A university student in a relaxed group discussion with classmates, giving their opinion naturally and conversationally.'
   };
-  const VOICE_LIST = 'pte-gemini-voices', SHAPE = 'pte-gemini-shape', CACHE = 'pte-gemini-tts';
+  const VOICE_LIST = 'pte-gemini-voices2', SHAPE = 'pte-gemini-shape', CACHE = 'pte-gemini-tts';
   const get = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } };
   const hash = (t) => (window.PQVoice ? window.PQVoice.hash(t) : [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7));
@@ -62,11 +76,12 @@
           const got = (j.voices || []).map((v) => ({
             id: v.id || v.name || v.display_name || v.displayName,
             accent: v.accent || v.region_code || v.regionCode || v.language_code || v.languageCode || '',
-            gender: /^f/i.test(v.gender || '') ? 'f' : /^m/i.test(v.gender || '') ? 'm' : ''
+            gender: /^f/i.test(v.gender || '') ? 'f' : /^m/i.test(v.gender || '') ? 'm' : '',
+            about: [v.persona, v.context, v.description, v.display_name || v.displayName].flat().filter(Boolean).join(' ').slice(0, 300)
           })).filter((v) => v.id);
           if (got.length) { set(VOICE_LIST, JSON.stringify({ ts: Date.now(), list: got })); return (list = got); }
         } catch (e) { /* use the prebuilt voices */ }
-        return (list = PREBUILT.map((id) => ({ id, accent: '', gender: '' })));
+        return (list = PREBUILT.map((id) => ({ id, accent: '', gender: '', about: '' })));
       })();
       return voices;
     }
@@ -76,12 +91,20 @@
       if (!list.length) return null;
       const lines = Array.isArray(input) ? input : [{ text: String(input) }];
       const h = hash(lines.map((l) => l.text).join('|')), names = [...new Set(lines.map((l) => l.voice || ''))];
-      const groups = [...new Set(list.map((v) => v.accent))].sort(), used = new Set(), out = {};
+      // a lecture: an American, British or Australian voice, one that sounds like a teacher when the library says so
+      let from = list;
+      if (styleOf(input) === LECTURE) {
+        const acc = list.filter((v) => LECTURE_ACCENT.test(v.accent));
+        if (acc.length) from = acc;
+        const teach = from.filter((v) => TEACHER.test(v.about || ''));
+        if (new Set(teach.map((v) => v.accent)).size === new Set(from.map((v) => v.accent)).size) from = teach;
+      }
+      const groups = [...new Set(from.map((v) => v.accent))].sort(), used = new Set(), out = {};
       names.forEach((n, i) => {
         const g = groups[(h + i * 3) % groups.length];
-        let pool = list.filter((v) => v.accent === g && !used.has(v.id));
-        if (!pool.length) pool = list.filter((v) => !used.has(v.id));
-        if (!pool.length) pool = list;
+        let pool = from.filter((v) => v.accent === g && !used.has(v.id));
+        if (!pool.length) pool = from.filter((v) => !used.has(v.id));
+        if (!pool.length) pool = from;
         const v = pool[(Math.floor(h / 7) + i) % pool.length];
         used.add(v.id);
         out[n] = v;
@@ -146,11 +169,12 @@
       for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
       return b;
     }
-    const styleOf = (input) => (Array.isArray(input) ? STYLE.group : String(input).split(/\s+/).length <= 20 ? STYLE.short : STYLE.talk);
+    const styleOf = (input) => (Array.isArray(input) ? STYLE.group : String(input).split(/\s+/).length <= 40 ? STYLE.short : STYLE.talk);
+    const styleFor = (input, voice) => { const s = styleOf(input); if (s !== LECTURE) return s; const m = LECTURE_BY.find(([re]) => re.test(voice.accent || '')); return s + (m ? m[1] : ''); };
     async function buffersFor(input) {
       await loadVoices();
-      const c = cast(input), lines = Array.isArray(input) ? input : [{ text: String(input) }], style = styleOf(input);
-      const one = (l) => make(String(l.text || ''), c[l.voice || ''] || Object.values(c)[0], style);
+      const c = cast(input), lines = Array.isArray(input) ? input : [{ text: String(input) }];
+      const one = (l) => { const v = c[l.voice || ''] || Object.values(c)[0]; return make(String(l.text || ''), v, styleFor(input, v)); };
       // the first line on its own: if Gemini says no, the other lines aren't asked for
       const first = await one(lines[0]);
       return [first, ...(await Promise.all(lines.slice(1).map(one)))];
